@@ -547,8 +547,10 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   const clase = (v) => v == null ? 'neutro-t' : v >= 0 ? 'up-t' : 'down-t';
   const pctTxt = (v) => v == null ? '—' : `${v >= 0 ? '+' : '−'}${pct(v)}`;
   const tienePesos = (c) => !SOLO_PIEZAS.includes(c);
-  const atrasada = (c) => !E.ultimas[c] || diasEntre(E.ultimas[c], hoy()) > 2;
-  const textoActualizada = (c) => E.ultimas[c] ? `Información actualizada al ${largo(E.ultimas[c])}` : 'Sin datos todavía';
+  // Cadenas que publican su venta una vez por semana (el lunes sale la semana que cerró el domingo).
+  const SEMANALES = { 'Suburbia': 'se publica cada lunes' };
+  const atrasada = (c) => !E.ultimas[c] || diasEntre(E.ultimas[c], hoy()) > (SEMANALES[c] ? 8 : 2);
+  const textoActualizada = (c) => E.ultimas[c] ? `Información actualizada al ${largo(E.ultimas[c])}${SEMANALES[c] ? ' · ' + SEMANALES[c] : ''}` : 'Sin datos todavía';
   // Comparativo incompleto: el año pasado tiene venta en menos del 75% de los días del periodo.
   const incompleto = (cob, k, nDias) => nDias > 1 && cob && cob[k] < 0.75;
   function cifraBloque(etq, t, k, medida, compacto, cob, nDias) {
