@@ -162,12 +162,17 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
 .chip { border: 1px solid var(--axis); background: var(--surface); border-radius: 999px; padding: 7px 14px; cursor: pointer; }
 .chip[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--surface); font-weight: 600; }
 .u-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 20px; align-items: end; }
-.u-form #u-g-cadenas, .u-form .u-botones, .u-form .mensaje { grid-column: 1 / -1; }
+.u-form #u-g-cadenas, .u-form #u-g-cargas, .u-form .u-botones, .u-form .mensaje { grid-column: 1 / -1; }
 .u-form label.check { display: flex; gap: 8px; align-items: center; color: var(--ink); margin-top: 14px; }
 .u-botones { display: flex; gap: 18px; align-items: center; margin-top: 18px; }
 .u-tabla th, .u-tabla td { text-align: left; cursor: default; }
 .u-tabla td.acciones { text-align: right; }
 .u-tabla td.acciones button { margin-left: 16px; }
+.carga-zona { display: grid; place-items: center; gap: 10px; text-align: center; border: 2px dashed var(--axis); border-radius: 16px; padding: 34px 20px; margin: 18px 0 14px; cursor: pointer; color: var(--ink-2); }
+.carga-zona.encima { border-color: var(--ink); background: var(--hover); }
+.carga-zona b { color: var(--ink); }
+.carga-zona input { display: none; }
+.estado-ok { color: var(--up); font-weight: 600; } .estado-error { color: var(--down); font-weight: 600; } .estado-pend { color: var(--ink-2); font-weight: 600; }
 .etiqueta { display: inline-block; font-size: 13px; padding: 2px 9px; border-radius: 999px; background: var(--neutro-bg); color: var(--ink-2); font-weight: 500; }
 
 @media (max-width: 820px) {
@@ -223,6 +228,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   <header class="barra">
     <span class="marca"><img src="logo-america.png" alt="Colchones América" class="logo"> Venta de cadenas</span>
     <nav class="quien">
+      <button class="btn-link oculto" id="ir-cargas">Subir venta</button>
       <button class="btn-link oculto" id="ir-usuarios">Usuarios</button>
       <span id="usuario-nombre"></span>
       <button class="btn-link" id="salir">Salir</button>
@@ -258,6 +264,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
         <h2 id="t-ventas">Ventas</h2>
         <div class="cifras" id="d-cifras"></div>
         <p class="aviso oculto" id="aviso-ant"></p>
+        <p class="aviso oculto" id="nota-cadena"></p>
       </section>
 
       <section class="bloque">
@@ -291,6 +298,8 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     </div>
    </div>
 
+   <div id="vista-cargas" class="oculto"></div>
+
    <div id="vista-usuarios" class="oculto">
     <div class="panel" style="margin-bottom:20px">
       <h2 id="u-titulo">Nuevo usuario</h2>
@@ -303,6 +312,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
           <select id="u-rol"><option value="cuenta">Cuenta (solo sus cadenas)</option><option value="general">General (todas las cadenas)</option></select></div>
         <div id="u-g-cadenas"><label>Cadenas que puede ver</label><div class="chips" id="u-cadenas"></div></div>
         <div id="u-g-admin"><label class="check"><input type="checkbox" id="u-admin"> Administrador (puede dar usuarios)</label></div>
+        <div id="u-g-cargas"><label>Puede subir la venta de</label><div class="chips" id="u-cargas"></div></div>
         <div class="u-botones"><button class="btn" type="submit" id="u-guardar">Dar de alta y mandar invitación</button>
           <button class="btn-link oculto" type="button" id="u-cancelar" style="margin:0">Cancelar</button></div>
         <div class="mensaje" id="u-msg" role="status"></div>
@@ -406,6 +416,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   const lineaMarca = (c) => { const mk = MARCAS[c]; return mk ? (oscuro() && mk.lineaOscuro) || mk.linea : null; };
 
   // ---------- estado ----------
+  const C = { cadenas: [] };  // cadenas cuya venta puede subir este usuario (apartado "Subir venta")
   const E = { periodo: 'mes', desde: null, hasta: null, grafica: 'piezas', misCadenas: [], ultimas: {}, vista: 'resumen',
               cadena: null, foco: null, det: null, buscar: { tienda: '', modelo: '' },
               orden: { tienda: { col: 'piezas', dir: -1 }, modelo: { col: 'piezas', dir: -1 } } };
@@ -444,11 +455,13 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     mostrar('tablero');
     const { data: { user } } = await sb.auth.getUser();
     const [perfil, cadenas, ultimas] = await Promise.all([
-      sb.from('perfiles').select('nombre, rol, admin').eq('user_id', user.id).maybeSingle(),
+      sb.from('perfiles').select('nombre, rol, admin, cargas').eq('user_id', user.id).maybeSingle(),
       sb.rpc('mis_cadenas'), sb.rpc('ultima_fecha'),
     ]);
     $('usuario-nombre').textContent = perfil.data ? perfil.data.nombre : user.email;
     if (perfil.data && perfil.data.admin) $('ir-usuarios').classList.remove('oculto');
+    C.cadenas = perfil.data ? (perfil.data.cargas || []) : [];
+    if (C.cadenas.length) $('ir-cargas').classList.remove('oculto');
     E.misCadenas = (cadenas.data || []).map(x => typeof x === 'string' ? x : x.mis_cadenas)
       .sort((a, b) => (ORDEN.indexOf(a) + 99) % 99 - (ORDEN.indexOf(b) + 99) % 99 || a.localeCompare(b));
     (ultimas.data || []).forEach(r => { E.ultimas[r.cadena] = r.fecha; });
@@ -549,6 +562,8 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   const tienePesos = (c) => !SOLO_PIEZAS.includes(c);
   // Cadenas que publican su venta una vez por semana (el lunes sale la semana que cerró el domingo).
   const SEMANALES = { 'Suburbia': 'se publica cada lunes' };
+  // Leyendas por cadena (se ven en su panel cuando tiene pesos).
+  const NOTAS = { 'Coppel': 'Pesos: Coppel los reporta por periodo de 4 semanas. Por periodo son exactos; por día se calculan con las piezas reales del día y el precio promedio de cada SKU en ese periodo.' };
   const atrasada = (c) => !E.ultimas[c] || diasEntre(E.ultimas[c], hoy()) > (SEMANALES[c] ? 8 : 2);
   const textoActualizada = (c) => E.ultimas[c] ? `Información actualizada al ${largo(E.ultimas[c])}${SEMANALES[c] ? ' · ' + SEMANALES[c] : ''}` : 'Sin datos todavía';
   // Comparativo incompleto: el año pasado tiene venta en menos del 75% de los días del periodo.
@@ -612,6 +627,8 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     const inc = comps().filter(c => incompleto(d.cob, c.k, d.r.n));
     $('aviso-ant').classList.toggle('oculto', !inc.length);
     if (inc.length) $('aviso-ant').textContent = `Del año pasado solo hay venta registrada en ${Math.round(d.cob[inc[0].k] * d.r.n)} de los ${d.r.n} días del periodo, así que el comparativo todavía no es parejo. Se completa con la descarga de la historia del portal.`;
+    $('nota-cadena').classList.toggle('oculto', !(NOTAS[d.c] && tienePesos(d.c)));
+    if (NOTAS[d.c]) $('nota-cadena').textContent = NOTAS[d.c];
     $('f-grafica').classList.toggle('oculto', !tienePesos(d.c));
     if (!tienePesos(d.c)) E.grafica = 'piezas';
     pintarControles(); grafica(d); tablaPeriodo(d);
@@ -754,15 +771,22 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     }
     return data;
   }
+  let vistaActual = 'ventas';
   function verVista(v) {
-    $('vista-ventas').classList.toggle('oculto', v !== 'ventas');
-    $('vista-usuarios').classList.toggle('oculto', v !== 'usuarios');
+    vistaActual = v;
+    ['ventas', 'usuarios', 'cargas'].forEach(x => $('vista-' + x).classList.toggle('oculto', v !== x));
     $('ir-usuarios').textContent = v === 'usuarios' ? 'Ventas' : 'Usuarios';
+    $('ir-cargas').textContent = v === 'cargas' ? 'Ventas' : 'Subir venta';
   }
   $('ir-usuarios').addEventListener('click', async () => {
-    const aUsuarios = $('vista-usuarios').classList.contains('oculto');
-    verVista(aUsuarios ? 'usuarios' : 'ventas');
-    if (aUsuarios) { limpiarForm(); await cargarUsuarios(); }
+    const ir = vistaActual !== 'usuarios';
+    verVista(ir ? 'usuarios' : 'ventas');
+    if (ir) { limpiarForm(); await cargarUsuarios(); }
+  });
+  $('ir-cargas').addEventListener('click', async () => {
+    const ir = vistaActual !== 'cargas';
+    verVista(ir ? 'cargas' : 'ventas');
+    if (ir) pintarCargas();
   });
   async function cargarUsuarios() {
     $('u-lista').innerHTML = '<tr><td colspan="6">Cargando…</td></tr>';
@@ -772,15 +796,16 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     $('u-lista').innerHTML = U.usuarios.map(u => `<tr>
       <td>${esc(u.nombre || '—')}${u.admin ? ' <span class="etiqueta">Admin</span>' : ''}</td><td>${esc(u.correo)}</td>
       <td>${u.rol === 'general' ? 'General' : u.rol === 'cuenta' ? 'Cuenta' : '—'}</td>
-      <td class="nombre">${u.rol === 'general' ? 'Todas' : esc(u.cadenas.join(', ') || '—')}</td>
+      <td class="nombre">${u.rol === 'general' ? 'Todas' : esc(u.cadenas.join(', ') || '—')}${(u.cargas || []).length ? `<br><span class="etiqueta">Sube ${esc(u.cargas.join(', '))}</span>` : ''}</td>
       <td>${u.pendiente ? 'Invitación enviada' : 'Activo · entró ' + new Date(u.ultimo_acceso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })}</td>
       <td class="acciones"><button class="btn-link" data-a="editar" data-id="${u.user_id}">Editar</button><button class="btn-link" data-a="reenviar" data-id="${u.user_id}">${u.pendiente ? 'Reenviar invitación' : 'Mandar cambio de contraseña'}</button>${u.user_id === U.yo ? '' : `<button class="btn-link" data-a="baja" data-id="${u.user_id}" style="color:var(--down)">Dar de baja</button>`}</td></tr>`).join('')
       || '<tr><td colspan="6">Todavía no hay usuarios.</td></tr>';
   }
-  function pintarChipsU(marcadas) {
+  function pintarChipsU(marcadas, cargas) {
     $('u-cadenas').innerHTML = U.cadenas.map(c => `<button type="button" class="chip" data-c="${c}" aria-pressed="${marcadas.includes(c)}">${c}</button>`).join('');
+    $('u-cargas').innerHTML = (U.conCarga || []).map(c => `<button type="button" class="chip" data-c="${c}" aria-pressed="${(cargas || []).includes(c)}">${c}</button>`).join('');
   }
-  $('u-cadenas').addEventListener('click', (ev) => { const b = ev.target.closest('.chip'); if (b) b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); });
+  ['u-cadenas', 'u-cargas'].forEach(id => $(id).addEventListener('click', (ev) => { const b = ev.target.closest('.chip'); if (b) b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); }));
   const ajustarRol = () => { const g = $('u-rol').value === 'general';
     $('u-g-cadenas').classList.toggle('oculto', g); $('u-g-admin').classList.toggle('oculto', !g); if (!g) $('u-admin').checked = false; };
   $('u-rol').addEventListener('change', ajustarRol);
@@ -795,7 +820,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     const u = U.usuarios.find(x => x.user_id === b.dataset.id); if (!u) return;
     if (b.dataset.a === 'editar') {
       $('u-id').value = u.user_id; $('u-nombre').value = u.nombre; $('u-correo').value = u.correo; $('u-correo').disabled = true;
-      $('u-rol').value = u.rol || 'cuenta'; ajustarRol(); $('u-admin').checked = u.admin; pintarChipsU(u.cadenas);
+      $('u-rol').value = u.rol || 'cuenta'; ajustarRol(); $('u-admin').checked = u.admin; pintarChipsU(u.cadenas, u.cargas);
       $('u-titulo').textContent = 'Editar a ' + (u.nombre || u.correo); $('u-guardar').textContent = 'Guardar cambios';
       $('u-cancelar').classList.remove('oculto'); msg($('u-msg'), ''); $('u-form').scrollIntoView({ behavior: 'smooth' });
       return;
@@ -820,7 +845,8 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     const cadenas = [...document.querySelectorAll('#u-cadenas .chip[aria-pressed=true]')].map(x => x.dataset.c);
     if (rol === 'cuenta' && !cadenas.length) { msg($('u-msg'), 'Marca al menos una cadena.', true); return; }
     const cuerpo = { accion: id ? 'cambiar' : 'crear', user_id: id || undefined, correo: $('u-correo').value,
-      nombre: $('u-nombre').value, rol, cadenas, admin: $('u-admin').checked };
+      nombre: $('u-nombre').value, rol, cadenas, admin: $('u-admin').checked,
+      cargas: [...document.querySelectorAll('#u-cargas .chip[aria-pressed=true]')].map(x => x.dataset.c) };
     $('u-guardar').disabled = true; msg($('u-msg'), 'Guardando…');
     try {
       await llamarUsuarios(cuerpo);
@@ -829,6 +855,64 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     } catch (e) { msg($('u-msg'), e.message, true); }
     $('u-guardar').disabled = false;
   });
+
+  // ---------- subir venta (quien tenga la cadena en perfiles.cargas; lo procesa GitHub cada hora) ----------
+  async function llamarCargas(cuerpo) {
+    const { data, error } = await sb.functions.invoke('cargas', { body: cuerpo });
+    if (error) {
+      let m = error.message;
+      try { const j = await error.context.json(); if (j.error) m = j.error; } catch (e) {}
+      throw new Error(m);
+    }
+    return data;
+  }
+  const AYUDA_CARGA = { 'Coppel': 'Sube el mismo Excel que bajas del portal de Coppel (Reportes → Consulta de Ventas por Rango de Fecha), el que se llama "Ventas_60453_…xlsx".' };
+  function pintarCargas() {
+    $('vista-cargas').innerHTML = C.cadenas.map(c => `
+      <div class="panel" style="margin-bottom:20px" data-cadena="${esc(c)}">
+        <h2>Subir venta de ${esc(c)}</h2>
+        <div class="sub">${esc(AYUDA_CARGA[c] || '')} Se procesa en menos de una hora (de 9:35 am a 7:35 pm): se actualiza el tablero y salen los reportes por correo como siempre.</div>
+        <label class="carga-zona"><input type="file" accept=".xlsx"><span><b>Arrastra aquí el archivo</b> o haz clic para elegirlo</span><span class="tenue nombre-archivo"></span></label>
+        <div class="u-botones" style="margin-top:0"><button class="btn" type="button" data-subir>Subir</button></div>
+        <div class="mensaje" role="status"></div>
+        <h2 style="margin-top:28px">Últimas cargas</h2>
+        <div class="tabla-wrap"><table class="u-tabla"><thead><tr><th>Subido</th><th>Archivo</th><th>Quién</th><th>Estado</th></tr></thead><tbody data-lista><tr><td colspan="4">Cargando…</td></tr></tbody></table></div>
+      </div>`).join('');
+    document.querySelectorAll('#vista-cargas .panel').forEach(p => { prepararCarga(p); listarCargas(p); });
+  }
+  function prepararCarga(p) {
+    const zona = p.querySelector('.carga-zona'), input = zona.querySelector('input');
+    const elegir = (f) => { p._archivo = f; zona.querySelector('.nombre-archivo').textContent = f ? f.name : ''; };
+    input.addEventListener('change', () => elegir(input.files[0]));
+    zona.addEventListener('dragover', (ev) => { ev.preventDefault(); zona.classList.add('encima'); });
+    zona.addEventListener('dragleave', () => zona.classList.remove('encima'));
+    zona.addEventListener('drop', (ev) => { ev.preventDefault(); zona.classList.remove('encima'); elegir(ev.dataTransfer.files[0]); });
+    p.querySelector('[data-subir]').addEventListener('click', async (ev) => {
+      const f = p._archivo, m = p.querySelector('.mensaje');
+      if (!f) { msg(m, 'Primero elige el archivo.', true); return; }
+      ev.target.disabled = true; msg(m, 'Subiendo…');
+      try {
+        const b64 = await new Promise((ok, mal) => { const r = new FileReader();
+          r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => mal(new Error('No se pudo leer el archivo')); r.readAsDataURL(f); });
+        await llamarCargas({ accion: 'subir', cadena: p.dataset.cadena, nombre: f.name, contenido_b64: b64 });
+        msg(m, 'Listo. Quedó en la fila y se procesa en menos de una hora.'); elegir(null); input.value = '';
+        listarCargas(p);
+      } catch (e) { msg(m, e.message, true); }
+      ev.target.disabled = false;
+    });
+  }
+  async function listarCargas(p) {
+    const t = p.querySelector('[data-lista]');
+    try {
+      const { cargas } = await llamarCargas({ accion: 'listar', cadena: p.dataset.cadena });
+      const fecha = (x) => new Date(x).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+      const estado = (x) => x.estado === 'procesado' ? `<span class="estado-ok">Procesada</span>${x.mensaje ? '<br><span class="tenue">' + esc(x.mensaje) + '</span>' : ''}`
+        : x.estado === 'error' ? `<span class="estado-error">Con error</span><br><span class="tenue">${esc(x.mensaje || '')}</span>`
+        : '<span class="estado-pend">Pendiente</span>';
+      t.innerHTML = cargas.map(x => `<tr><td>${fecha(x.creado)}</td><td class="nombre">${esc(x.nombre)}</td><td>${esc(x.correo)}</td><td>${estado(x)}</td></tr>`).join('')
+        || '<tr><td colspan="4">Todavía no hay cargas.</td></tr>';
+    } catch (e) { t.innerHTML = `<tr><td colspan="4" class="delta-down">${esc(e.message)}</td></tr>`; }
+  }
 
 })();
 </script>
