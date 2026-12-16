@@ -460,7 +460,8 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     ]);
     $('usuario-nombre').textContent = perfil.data ? perfil.data.nombre : user.email;
     if (perfil.data && perfil.data.admin) $('ir-usuarios').classList.remove('oculto');
-    C.cadenas = perfil.data ? (perfil.data.cargas || []) : [];
+    // Los administradores también pueden subir (para revisar o cubrir a quien la sube normalmente).
+    C.cadenas = perfil.data ? ((perfil.data.cargas || []).length ? perfil.data.cargas : perfil.data.admin ? ['Coppel'] : []) : [];
     if (C.cadenas.length) $('ir-cargas').classList.remove('oculto');
     E.misCadenas = (cadenas.data || []).map(x => typeof x === 'string' ? x : x.mis_cadenas)
       .sort((a, b) => (ORDEN.indexOf(a) + 99) % 99 - (ORDEN.indexOf(b) + 99) % 99 || a.localeCompare(b));
