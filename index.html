@@ -118,6 +118,7 @@ main { max-width: 1180px; margin: 0 auto; padding: 28px max(5vw, 16px, env(safe-
   border-radius: 22px; padding: 30px 36px; margin-bottom: 40px; }
 .d-banda h1 { font-size: 40px; font-weight: 700; line-height: 1.1; }
 .d-banda #d-actualizada { opacity: .9; margin-top: 6px; font-size: 16px; }
+.d-subir { margin-left: auto; background: var(--marca-ink, var(--surface)); color: var(--marca, var(--ink)); border: 0; border-radius: 999px; padding: 12px 22px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .d-banda img { height: 56px; width: auto; max-width: 180px; object-fit: contain; background: #fff; border-radius: 12px; padding: 8px 12px; }
 .bloque { background: var(--surface); border-radius: 22px; padding: 32px 36px; margin-bottom: 40px; box-shadow: 0 1px 2px rgba(0,0,0,.03), 0 6px 24px rgba(0,0,0,.04); }
 .bloque h2 { font-size: 22px; font-weight: 700; margin-bottom: 22px; }
@@ -182,6 +183,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   .resumen { gap: 24px; }
   .bloque { margin-bottom: 24px; }
   .d-banda { padding: 24px 20px; border-radius: 18px; gap: 16px; margin-bottom: 24px; }
+  .d-banda { flex-wrap: wrap; } .d-subir { margin-left: 0; }
   .d-banda h1 { font-size: 30px; }
   .d-banda img { height: 44px; }
   .cifras .valor { font-size: 40px; }
@@ -257,6 +259,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
       <div class="d-banda" id="d-banda">
         <img id="d-logo" class="oculto" alt="">
         <div><h1 id="d-nombre"></h1><div id="d-actualizada"></div></div>
+        <button class="d-subir oculto" id="d-subir" type="button">Subir venta</button>
       </div>
       <div class="foco oculto" id="foco"></div>
 
@@ -619,6 +622,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     st.setProperty('--marca-linea', lineaMarca(d.c) || '');
     $('d-logo').classList.toggle('oculto', !LOGOS[d.c]); if (LOGOS[d.c]) { $('d-logo').src = LOGOS[d.c]; $('d-logo').alt = d.c; }
     $('d-nombre').textContent = d.c;
+    $('d-subir').classList.toggle('oculto', !C.cadenas.includes(d.c));
     $('d-actualizada').textContent = textoActualizada(d.c) + (atrasada(d.c) ? ' · atrasada' : '');
     $('foco').classList.toggle('oculto', !E.foco);
     if (E.foco) $('foco').innerHTML = `<span>Viendo solo ${E.foco.tipo === 'modelo' ? 'el modelo' : 'la tienda'} <b>${esc(E.foco.valor)}</b></span><button class="btn-link" id="quitar-foco">Quitar ✕</button>`;
@@ -784,6 +788,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     verVista(ir ? 'usuarios' : 'ventas');
     if (ir) { limpiarForm(); await cargarUsuarios(); }
   });
+  $('d-subir').addEventListener('click', () => { verVista('cargas'); pintarCargas(); window.scrollTo(0, 0); });
   $('ir-cargas').addEventListener('click', async () => {
     const ir = vistaActual !== 'cargas';
     verVista(ir ? 'cargas' : 'ventas');
