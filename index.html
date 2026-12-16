@@ -453,7 +453,9 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
       .sort((a, b) => (ORDEN.indexOf(a) + 99) % 99 - (ORDEN.indexOf(b) + 99) % 99 || a.localeCompare(b));
     (ultimas.data || []).forEach(r => { E.ultimas[r.cadena] = r.fecha; });
     if (!E.misCadenas.length) {
-      $('resumen').innerHTML = '<div class="bloque tenue">Tu usuario todavía no tiene cadenas asignadas. Pídele a un administrador que te las active.</div>';
+      $('resumen').innerHTML = perfil.data && perfil.data.rol === 'general'
+        ? '<div class="bloque tenue">Todavía no hay ventas cargadas. Aparecen aquí en cuanto los agentes suban la información de los portales.</div>'
+        : '<div class="bloque tenue">Tu usuario todavía no tiene cadenas asignadas. Pídele a un administrador que te las active.</div>';
       return;
     }
     if (E.misCadenas.length === 1) { E.vista = 'detalle'; E.cadena = E.misCadenas[0]; }
