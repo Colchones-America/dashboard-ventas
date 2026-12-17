@@ -136,6 +136,12 @@ main { max-width: 1180px; margin: 0 auto; padding: 28px max(5vw, 16px, env(safe-
 .cifras .comps { gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
 .leyenda { display: flex; gap: 8px 22px; flex-wrap: wrap; color: var(--ink-2); font-size: 14px; margin-bottom: 12px; }
 .leyenda i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 8px; }
+.pendientes { margin: 0 0 32px; padding: 18px 22px; border-radius: 14px; background: var(--down-bg); color: var(--ink); }
+.pendientes h2 { margin: 0 0 10px; font-size: 17px; color: var(--down); }
+.pendientes ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.pendientes li { font-size: 15px; line-height: 1.45; }
+.pendientes li b { font-weight: 600; }
+.pendientes .que { color: var(--ink-2); }
 .aviso { margin: 24px 0 0; padding: 14px 18px; border-radius: 12px; background: var(--neutro-bg); color: var(--ink-2); font-size: 15px; }
 .lienzo-grande { position: relative; height: 320px; }
 .foco { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: var(--surface); border-radius: 14px; padding: 14px 20px;
@@ -260,6 +266,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
       <div class="p-texto" id="periodo-texto"></div>
     </section>
 
+    <section id="pendientes" class="pendientes oculto" aria-live="polite"></section>
     <div id="resumen" class="resumen"></div>
 
     <div id="detalle" class="oculto">
@@ -491,7 +498,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
       return;
     }
     if (E.misCadenas.length === 1) { E.vista = 'detalle'; E.cadena = E.misCadenas[0]; }
-    pintarNav(); pintarControles(); recargar();
+    pintarNav(); pintarControles(); recargar(); cargarPendientes();
   }
 
   // ---------- navegación y periodo ----------
@@ -550,6 +557,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     const antes = JSON.stringify(E.ultimas);
     data.forEach(r => { E.ultimas[r.cadena] = r.fecha; });
     if (JSON.stringify(E.ultimas) !== antes) { pintarControles(); recargar(); }
+    cargarPendientes();
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refrescar(); });
   setInterval(refrescar, 10 * 60 * 1000);
@@ -605,6 +613,34 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   const NOTAS = { 'Coppel': 'Pesos: Coppel los reporta por periodo de 4 semanas. Por periodo son exactos; por día se calculan con las piezas reales del día y el precio promedio de cada SKU en ese periodo.' };
   const atrasada = (c) => !E.ultimas[c] || diasEntre(E.ultimas[c], hoy()) > (SEMANALES[c] ? 8 : 2);
   const textoActualizada = (c) => E.ultimas[c] ? `Información actualizada al ${largo(E.ultimas[c])}${SEMANALES[c] ? ' · ' + SEMANALES[c] : ''}` : 'Sin datos todavía';
+  // ---------- días pendientes ----------
+  // Cadenas que deben tener venta todos los días y hora (México) a la que normalmente ya está la de ayer. Si falta un
+  // día de las últimas 3 semanas, o el de ayer después de esa hora, se avisa arriba con qué hace falta.
+  const DIARIAS = { 'Palacio de Hierro': 11, 'Sears': 12, 'Coppel': 13, 'Liverpool': 14 };
+  const QUE_FALTA = {
+    'Coppel': 'Falta que el ejecutivo de Coppel suba el archivo (botón "Subir venta").',
+    'Liverpool': 'Se baja desde la PC de la oficina: sale sola en cuanto esté prendida.',
+  };
+  const QUE_FALTA_OTRA = 'El agente lo reintenta solo; si el portal sigue fallando, avisa.';
+  const horaMX = () => +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Mexico_City', hour: 'numeric', hourCycle: 'h23' }).format(new Date());
+  async function cargarPendientes() {
+    const cs = E.misCadenas.filter(c => DIARIAS[c] != null), caja = $('pendientes');
+    if (!cs.length) { caja.classList.add('oculto'); return; }
+    const ayer = sumarDias(hoy(), -1), desde = sumarDias(hoy(), -21);
+    const { data, error } = await sb.rpc('venta_diaria', { p_cadenas: cs, p_desde: desde, p_hasta: ayer });
+    if (error || !data) return;
+    const hay = new Set(data.map(r => r.cadena + '|' + r.fecha)), filas = [];
+    for (const c of cs) {
+      const faltan = [];
+      for (let f = desde; f <= ayer; f = sumarDias(f, 1))
+        if (!hay.has(c + '|' + f) && (f < ayer || horaMX() >= DIARIAS[c])) faltan.push(f);
+      if (faltan.length) filas.push(`<li><b>${esc(c)}</b> · falta${faltan.length > 1 ? 'n' : ''} ${faltan.length > 6
+        ? `${faltan.length} días (del ${corto(faltan[0])} al ${corto(faltan[faltan.length - 1])})` : faltan.map(corto).join(', ')}
+        <div class="que">${QUE_FALTA[c] || QUE_FALTA_OTRA}</div></li>`);
+    }
+    caja.classList.toggle('oculto', !filas.length);
+    caja.innerHTML = filas.length ? `<h2>Días pendientes</h2><ul>${filas.join('')}</ul>` : '';
+  }
   // Comparativo incompleto: el año pasado tiene venta en menos del 75% de los días del periodo.
   const incompleto = (cob, k, nDias) => nDias > 1 && cob && cob[k] < 0.75;
   function cifraBloque(etq, t, k, medida, compacto, cob, nDias) {
