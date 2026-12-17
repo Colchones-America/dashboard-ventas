@@ -337,7 +337,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   // Si llegan desde el correo de invitación o de "olvidé mi contraseña", primero ponen su contraseña.
   const tipoEnlace = new URLSearchParams(location.hash.slice(1)).get('type');
   const sb = supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
-  const SOLO_PIEZAS = ['Coppel', 'Elektra'];       // portales que no dan pesos
+  const SOLO_PIEZAS = ['Elektra'];       // portales que no dan pesos (Coppel: pesos calculados por periodo, ver NOTAS)
   const ORDEN = ['Liverpool', 'Palacio de Hierro', 'Sears', 'Coppel', 'Elektra', 'Suburbia'];
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
