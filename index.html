@@ -541,6 +541,19 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   });
   const recargar = () => { pintarPeriodo(); return E.vista === 'detalle' ? cargarDetalle() : cargarResumen(); };
 
+  // Los agentes suben venta durante el día: al volver a la pestaña y cada 10 minutos se revisa si hay días nuevos,
+  // así nadie tiene que recargar la página.
+  async function refrescar() {
+    if (!iniciado || document.hidden || !E.misCadenas || !E.misCadenas.length) return;
+    const { data, error } = await sb.rpc('ultima_fecha');
+    if (error || !data) return;
+    const antes = JSON.stringify(E.ultimas);
+    data.forEach(r => { E.ultimas[r.cadena] = r.fecha; });
+    if (JSON.stringify(E.ultimas) !== antes) { pintarControles(); recargar(); }
+  }
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refrescar(); });
+  setInterval(refrescar, 10 * 60 * 1000);
+
   // ---------- datos ----------
   // Cada fila trae lo actual y los dos comparativos: _s = mismo día de la semana, _f = misma fecha.
   const n = (v) => v == null ? null : +v;
