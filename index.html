@@ -136,7 +136,11 @@ main { max-width: 1180px; margin: 0 auto; padding: 28px max(5vw, 16px, env(safe-
 .cifras .comps { gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
 .leyenda { display: flex; gap: 8px 22px; flex-wrap: wrap; color: var(--ink-2); font-size: 14px; margin-bottom: 12px; }
 .leyenda i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 8px; }
-.faltan { margin: 32px 0 0; font-size: 15px; color: var(--down); font-weight: 600; }
+.faltan { margin: 40px 0 0; padding: 22px 26px; border-radius: 16px; background: var(--surface); border: 1px solid var(--down-bg); display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.faltan .t { font-size: 16px; font-weight: 600; color: var(--down); display: flex; align-items: center; gap: 10px; }
+.faltan .t::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--down); }
+.faltan .dias { display: flex; flex-wrap: wrap; gap: 8px; }
+.faltan .dia { padding: 6px 12px; border-radius: 999px; background: var(--down-bg); color: var(--down); font-size: 14px; font-weight: 600; }
 .aviso { margin: 24px 0 0; padding: 14px 18px; border-radius: 12px; background: var(--neutro-bg); color: var(--ink-2); font-size: 15px; }
 .lienzo-grande { position: relative; height: 320px; }
 .foco { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: var(--surface); border-radius: 14px; padding: 14px 20px;
@@ -306,7 +310,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
         <h2>Líneas</h2>
         <div class="tabla-wrap"><table class="comp" id="t-linea"></table></div>
       </section>
-      <p class="faltan oculto" id="d-faltan"></p>
+      <div class="faltan oculto" id="d-faltan"></div>
     </div>
    </div>
 
@@ -622,7 +626,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     const faltan = [];
     if (fechas.length) for (let f = fechas[0]; f <= hasta; f = sumarDias(f, 1)) if (!hay.has(f)) faltan.push(f);
     caja.classList.toggle('oculto', !faltan.length);
-    caja.textContent = faltan.length ? `Falta${faltan.length > 1 ? 'n' : ''}: ${faltan.map(corto).join(', ')}` : '';
+    caja.innerHTML = faltan.length ? `<span class="t">Falta${faltan.length > 1 ? 'n' : ''}</span><span class="dias">${faltan.map(f => `<span class="dia">${diaSemana(f)} ${corto(f)}</span>`).join('')}</span>` : '';
   }
   // Comparativo incompleto: el año pasado tiene venta en menos del 75% de los días del periodo.
   const incompleto = (cob, k, nDias) => nDias > 1 && cob && cob[k] < 0.75;
