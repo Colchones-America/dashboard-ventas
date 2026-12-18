@@ -653,12 +653,13 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   // Cadenas que publican su venta una vez por semana (el lunes sale la semana que cerró el domingo).
   // Cadenas que no reportan diario: texto junto a la fecha y cuántos días pueden pasar antes de marcarse atrasada.
   const SEMANALES = { 'Suburbia': 'se publica cada lunes', "Sam's Club": 'se actualiza cada mes',
-                      'Atlas': 'sell in: lo que le vendemos a Atlas, por mes' };
+                      'Atlas': 'sell in, por mes' };
   const TOLERANCIA = { 'Suburbia': 8, "Sam's Club": 40, 'Atlas': 40 };
   // Leyendas por cadena (se ven en su panel cuando tiene pesos).
   const NOTAS = {
     'Coppel': 'Pesos estimados: piezas reales de cada día × precio promedio de cada SKU que reporta Coppel en su periodo.',
     'Elektra': 'Pesos estimados: piezas reales de cada día × precio de venta de cada SKU en la página de Elektra ese día, sin IVA.',
+    'Atlas': 'Sell in: lo que nosotros le vendemos a Atlas (no es su venta al público).',
   };
   const atrasada = (c) => !E.ultimas[c] || diasEntre(E.ultimas[c], hoy()) > (TOLERANCIA[c] || 2);
   const textoActualizada = (c) => E.ultimas[c] ? `Información actualizada al ${largo(E.ultimas[c])}${SEMANALES[c] ? ' · ' + SEMANALES[c] : ''}` : 'Sin datos todavía';
@@ -798,7 +799,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     const inc = comps().filter(c => incompleto(d.cob, c.k, d.r.n));
     $('aviso-ant').classList.toggle('oculto', !inc.length);
     if (inc.length) $('aviso-ant').textContent = `Del año pasado solo hay venta registrada en ${Math.round(d.cob[inc[0].k] * d.r.n)} de los ${d.r.n} días del periodo, así que el comparativo todavía no es parejo. Se completa con la descarga de la historia del portal.`;
-    $('nota-cadena').classList.toggle('oculto', !(NOTAS[d.c] && tienePesos(d.c)));
+    $('nota-cadena').classList.toggle('oculto', !(NOTAS[d.c] && (tienePesos(d.c) || d.c === 'Atlas')));
     if (NOTAS[d.c]) $('nota-cadena').textContent = NOTAS[d.c];
     $('f-grafica').classList.toggle('oculto', !tienePesos(d.c));
     if (!tienePesos(d.c)) E.grafica = 'piezas';
