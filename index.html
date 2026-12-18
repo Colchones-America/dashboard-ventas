@@ -181,8 +181,18 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
 .u-form label.check { display: flex; gap: 8px; align-items: center; color: var(--ink); margin-top: 14px; }
 .u-botones { display: flex; gap: 18px; align-items: center; margin-top: 18px; }
 .u-tabla th, .u-tabla td { text-align: left; cursor: default; }
-.u-tabla td.acciones { text-align: right; }
-.u-tabla td.acciones button { margin-left: 16px; }
+.u-lista { display: grid; gap: 0; margin-top: 8px; }
+.u-fila { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.2fr) auto; gap: 8px 24px; align-items: center; padding: 18px 0; border-top: 1px solid var(--line); }
+.u-fila:first-child { border-top: 0; }
+.u-quien b { font-size: 16px; font-weight: 600; }
+.u-quien .etiqueta { margin-left: 8px; vertical-align: 1px; }
+.u-quien .tenue, .u-acceso .tenue { font-size: 14px; margin-top: 3px; }
+.u-acceso { font-size: 15px; line-height: 1.5; }
+.u-estado { display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--up-bg, #e7f4ec); color: var(--up); }
+.u-estado.pend { background: var(--down-bg); color: var(--down); }
+.u-acc { display: flex; gap: 6px 18px; flex-wrap: wrap; justify-content: flex-end; }
+.u-acc .btn-link { margin: 0; white-space: nowrap; }
+@media (max-width: 760px) { .u-fila { grid-template-columns: 1fr; } .u-acc { justify-content: flex-start; } }
 .espacios { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 20px; margin-top: 18px; }
 .espacio { border: 1px solid var(--line); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; }
 .espacio h3 { margin: 0 0 6px; font-size: 17px; }
@@ -354,8 +364,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     </div>
     <div class="panel">
       <h2>Usuarios</h2>
-      <div class="tabla-wrap"><table class="u-tabla"><thead><tr><th>Nombre</th><th>Correo</th><th>Tipo</th><th>Cadenas</th><th>Estado</th><th></th></tr></thead>
-        <tbody id="u-lista"></tbody></table></div>
+      <div class="u-lista" id="u-lista"></div>
     </div>
    </div>
 
@@ -367,6 +376,11 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   const cfg = window.DASHBOARD_CONFIG;
   // Si llegan desde el correo de invitación o de "olvidé mi contraseña", primero ponen su contraseña.
   const tipoEnlace = new URLSearchParams(location.hash.slice(1)).get('type');
+  // Enlaces de invitación y de cambio de contraseña: el correo trae ?token_hash=…&type=invite|recovery y el código
+  // se canjea hasta que la persona guarda su contraseña. Así los revisores de correo (Outlook Safe Links), que abren
+  // los enlaces antes que la persona, ya no lo gastan.
+  const qEnlace = new URLSearchParams(location.search), tokenHash = qEnlace.get('token_hash'), tipoToken = qEnlace.get('type');
+  const errorEnlace = new URLSearchParams(location.hash.slice(1)).get('error_code');
   const sb = supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
   const SOLO_PIEZAS = [];                // portales sin pesos (Coppel y Elektra: pesos estimados, ver NOTAS)
   const ORDEN = ['Liverpool', 'Palacio de Hierro', 'Sears', 'Coppel', 'Elektra', 'Suburbia'];
@@ -418,18 +432,25 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   let claveLista = false;
   $('form-nueva').addEventListener('submit', async (ev) => {
     ev.preventDefault();
+    if (tokenHash && !claveLista) {
+      msg($('msg-nueva'), 'Guardando…');
+      const { error: eTok } = await sb.auth.verifyOtp({ token_hash: tokenHash, type: tipoToken === 'invite' ? 'invite' : 'recovery' });
+      if (eTok) { msg($('msg-nueva'), 'Este enlace ya venció o ya se usó. Pide que te manden uno nuevo (o usa "Olvidé mi contraseña").', true); return; }
+    }
     const { error } = await sb.auth.updateUser({ password: $('clave-nueva').value });
     if (error) { msg($('msg-nueva'), 'No se pudo guardar: ' + error.message, true); return; }
     claveLista = true; history.replaceState(null, '', location.pathname); iniciar();
   });
   $('salir').addEventListener('click', () => sb.auth.signOut());
   sb.auth.onAuthStateChange((evento, sesion) => {
-    if (evento === 'PASSWORD_RECOVERY' || (sesion && ['invite', 'recovery'].includes(tipoEnlace) && !claveLista)) {
-      if (tipoEnlace === 'invite') { document.querySelector('#nueva-clave h1').textContent = 'Bienvenido';
+    if ((tokenHash && !claveLista) || evento === 'PASSWORD_RECOVERY' || (sesion && ['invite', 'recovery'].includes(tipoEnlace) && !claveLista)) {
+      if ((tipoToken || tipoEnlace) === 'invite') { document.querySelector('#nueva-clave h1').textContent = 'Bienvenido';
         document.querySelector('#nueva-clave p').textContent = 'Pon la contraseña con la que vas a entrar al dashboard de ventas.'; }
       mostrar('nueva-clave'); return;
     }
-    if (evento === 'SIGNED_OUT' || !sesion) { mostrar('acceso'); return; }
+    if (evento === 'SIGNED_OUT' || !sesion) {
+      if (errorEnlace) msg($('msg-acceso'), 'Ese enlace ya venció o ya se usó. Pide que te reenvíen la invitación, o usa "Olvidé mi contraseña".', true);
+      mostrar('acceso'); return; }
     if (evento === 'SIGNED_IN' || evento === 'INITIAL_SESSION') iniciar();
   });
   function mostrar(id) { ['acceso', 'nueva-clave', 'tablero'].forEach(s => $(s).classList.toggle('oculto', s !== id)); }
@@ -935,17 +956,22 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     if (ir) { pintarCargas(cadenaAbierta()); window.scrollTo(0, 0); }
   });
   async function cargarUsuarios() {
-    $('u-lista').innerHTML = '<tr><td colspan="6">Cargando…</td></tr>';
+    $('u-lista').innerHTML = '<p class="tenue">Cargando…</p>';
     try { Object.assign(U, await llamarUsuarios({ accion: 'listar' })); }
-    catch (e) { $('u-lista').innerHTML = `<tr><td colspan="6" class="delta-down">${esc(e.message)}</td></tr>`; return; }
+    catch (e) { $('u-lista').innerHTML = `<p class="delta-down">${esc(e.message)}</p>`; return; }
     pintarChipsU([]);
-    $('u-lista').innerHTML = U.usuarios.map(u => `<tr>
-      <td>${esc(u.nombre || '—')}${u.admin ? ' <span class="etiqueta">Admin</span>' : ''}</td><td>${esc(u.correo)}</td>
-      <td>${u.rol === 'general' ? 'General' : u.rol === 'cuenta' ? 'Cuenta' : '—'}</td>
-      <td class="nombre">${u.rol === 'general' ? 'Todas' : esc(u.cadenas.join(', ') || '—')}${(u.cargas || []).length ? `<br><span class="etiqueta">Sube ${esc(u.cargas.join(', '))}</span>` : ''}</td>
-      <td>${u.pendiente ? 'Invitación enviada' : 'Activo · entró ' + new Date(u.ultimo_acceso).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })}</td>
-      <td class="acciones"><button class="btn-link" data-a="editar" data-id="${u.user_id}">Editar</button><button class="btn-link" data-a="reenviar" data-id="${u.user_id}">${u.pendiente ? 'Reenviar invitación' : 'Mandar cambio de contraseña'}</button>${u.user_id === U.yo ? '' : `<button class="btn-link" data-a="baja" data-id="${u.user_id}" style="color:var(--down)">Dar de baja</button>`}</td></tr>`).join('')
-      || '<tr><td colspan="6">Todavía no hay usuarios.</td></tr>';
+    const lista = (cs) => !cs || !cs.length ? 'Ninguna' : cs.length >= U.cadenas.length ? 'Todas' : cs.join(', ');
+    const fechaCorta = (f) => new Date(f).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
+    $('u-lista').innerHTML = U.usuarios.map(u => `<div class="u-fila">
+      <div class="u-quien"><b>${esc(u.nombre || '—')}</b>${u.admin ? '<span class="etiqueta">Admin</span>' : ''}<div class="tenue">${esc(u.correo)}</div>
+        <span class="u-estado ${u.pendiente ? 'pend' : ''}">${u.pendiente ? 'Invitación enviada · aún no entra' : 'Activo · entró ' + fechaCorta(u.ultimo_acceso)}</span></div>
+      <div class="u-acceso">Ve: <b>${u.rol === 'general' ? 'Todas las cadenas' : esc(lista(u.cadenas))}</b>
+        <div class="tenue">Sube archivos: ${esc(lista(u.cargas))}</div></div>
+      <div class="u-acc"><button class="btn-link" data-a="editar" data-id="${u.user_id}">Editar</button>
+        <button class="btn-link" data-a="reenviar" data-id="${u.user_id}">${u.pendiente ? 'Reenviar invitación' : 'Cambiar contraseña'}</button>
+        ${u.user_id === U.yo ? '' : `<button class="btn-link" data-a="baja" data-id="${u.user_id}" style="color:var(--down)">Dar de baja</button>`}</div>
+    </div>`).join('')
+      || '<p class="tenue">Todavía no hay usuarios.</p>';
   }
   function pintarChipsU(marcadas, cargas) {
     $('u-cadenas').innerHTML = U.cadenas.map(c => `<button type="button" class="chip" data-c="${c}" aria-pressed="${marcadas.includes(c)}">${c}</button>`).join('');
