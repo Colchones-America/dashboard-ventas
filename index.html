@@ -136,6 +136,10 @@ main { max-width: 1180px; margin: 0 auto; padding: 28px max(5vw, 16px, env(safe-
 .cifras .comps { gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
 .leyenda { display: flex; gap: 8px 22px; flex-wrap: wrap; color: var(--ink-2); font-size: 14px; margin-bottom: 12px; }
 .leyenda i { display: inline-block; width: 18px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 8px; }
+.inv-fecha { margin: -8px 0 28px; font-size: 15px; }
+.inv-tabla { margin-top: 36px; }
+.etq-sin { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--down-bg); color: var(--down); font-size: 12px; font-weight: 600; }
+td.bajo { color: var(--down); font-weight: 600; }
 .nota { margin: 28px 0 0; font-size: 13px; color: var(--ink-2); }
 .faltan { margin: 40px 0 0; padding: 22px 26px; border-radius: 16px; background: var(--surface); border: 1px solid var(--down-bg); display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
 .faltan .t { font-size: 16px; font-weight: 600; color: var(--down); display: flex; align-items: center; gap: 10px; }
@@ -309,6 +313,14 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
       <section class="bloque" id="b-lineas">
         <h2>Líneas</h2>
         <div class="tabla-wrap"><table class="comp" id="t-linea"></table></div>
+      </section>
+
+      <section class="bloque oculto" id="b-inv">
+        <h2>Inventario</h2>
+        <p class="tenue inv-fecha" id="inv-fecha"></p>
+        <div class="cifras" id="inv-cifras"></div>
+        <div class="tabla-wrap alto inv-tabla"><table class="comp" id="t-inv"></table></div>
+        <p class="pie tenue" id="inv-pie"></p>
       </section>
       <div class="faltan oculto" id="d-faltan"></div>
       <p class="nota oculto" id="nota-cadena"></p>
@@ -615,6 +627,59 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   };
   const atrasada = (c) => !E.ultimas[c] || diasEntre(E.ultimas[c], hoy()) > (SEMANALES[c] ? 8 : 2);
   const textoActualizada = (c) => E.ultimas[c] ? `Información actualizada al ${largo(E.ultimas[c])}${SEMANALES[c] ? ' · ' + SEMANALES[c] : ''}` : 'Sin datos todavía';
+  // ---------- inventario (foto más reciente que bajó el agente) ----------
+  // campo: cómo se agrupa el inventario; venta: con qué se cruza la venta de los últimos 28 días.
+  const INV = {
+    'Elektra': { campo: 'grupo', venta: 'tienda', nombre: 'CD' },
+    'Palacio de Hierro': { campo: 'tienda', venta: 'tienda', nombre: 'Tienda' },
+    'Suburbia': { campo: 'tienda', venta: 'tienda', nombre: 'Tienda' },
+    'Sears': { campo: 'modelo', venta: 'modelo', nombre: 'Modelo' },
+  };
+  const llaveInv = (s) => { const t = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
+    const m = t.match(/^0*(\d+)\b/); return m ? m[1] : t; };
+  async function cargarInventario(c) {
+    const cfg = INV[c], caja = $('b-inv');
+    if (!cfg) { caja.classList.add('oculto'); return; }
+    const ayer = sumarDias(hoy(), -1), desde = sumarDias(ayer, -27);
+    const [inv, ven] = await Promise.all([
+      sb.rpc('inventario_por', { p_cadena: c, p_campo: cfg.campo }),
+      sb.rpc('venta_ranking', { p_campo: cfg.venta, p_cadenas: [c], p_desde: desde, p_hasta: ayer, p_desde_ant: desde, p_hasta_ant: ayer, p_limite: 5000 }),
+    ]);
+    if (E.cadena !== c) return;
+    const filasInv = (inv.data || []).filter(x => x.clave);
+    if (inv.error || !filasInv.length) { caja.classList.add('oculto'); return; }
+    const filas = {};
+    filasInv.forEach(x => { filas[llaveInv(x.clave)] = { clave: x.clave, piezas: +x.piezas || 0, transito: x.transito == null ? null : +x.transito,
+      plantilla: x.plantilla == null ? null : +x.plantilla, faltan: x.faltan == null ? null : +x.faltan, venta: 0, cedis: /^\d*\s*CR /.test(x.clave) || /CEDIS/i.test(x.clave) }; });
+    (ven.data || []).forEach(x => { const k = llaveInv(x.clave), f = filas[k] || (filas[k] = { clave: x.clave, piezas: 0, transito: null, plantilla: null, faltan: null, venta: 0, cedis: false });
+      f.venta += +x.piezas || 0; });
+    const lista = Object.values(filas).map(f => ({ ...f, dias: f.venta > 0 ? f.piezas / (f.venta / 28) : null }));
+    const tiendas = lista.filter(f => !f.cedis), cedis = lista.filter(f => f.cedis);
+    const sum = (a, k) => a.reduce((t, f) => t + (f[k] || 0), 0);
+    const inventario = sum(tiendas, 'piezas'), venta = sum(lista, 'venta'), dias = venta > 0 ? (inventario + sum(cedis, 'piezas')) / (venta / 28) : null;
+    const sinProducto = tiendas.filter(f => f.piezas <= 0 && f.venta > 0).length;
+    const fecha = filasInv.map(x => x.fecha).sort().pop();
+    const conPlantilla = filasInv.some(x => x.plantilla != null), conTransito = lista.some(f => f.transito);
+    $('inv-fecha').textContent = `Al ${largo(fecha)}`;
+    const cifra = (etq, v, sub) => `<div class="cifra-bloque"><div class="etq">${etq}</div><div class="valor num">${v}</div><div class="comps"><div class="comp-fila"><span class="contra">${sub}</span></div></div></div>`;
+    $('inv-cifras').innerHTML = cifra('Piezas en inventario', fmt0.format(inventario + sum(cedis, 'piezas')),
+        cedis.length ? `${fmt0.format(inventario)} en tiendas · ${fmt0.format(sum(cedis, 'piezas'))} en CEDIS` : conTransito ? `${fmt0.format(sum(lista, 'transito'))} más en tránsito` : `${fmt0.format(venta)} piezas vendidas en los últimos 28 días`)
+      + cifra('Días que alcanza', dias == null ? '—' : fmt0.format(dias), 'Al ritmo de venta de los últimos 28 días')
+      + (conPlantilla ? cifra('Faltan para la plantilla', fmt0.format(sum(lista, 'faltan')), 'Piezas que la cadena pide exhibidas y no hay')
+                      : cfg.campo === 'tienda' ? cifra('Tiendas sin producto', fmt0.format(sinProducto), 'Vendieron en los últimos 28 días y hoy no tienen inventario') : '');
+    const orden = tiendas.sort((a, b) => (a.piezas <= 0 && a.venta > 0 ? -1 : 0) - (b.piezas <= 0 && b.venta > 0 ? -1 : 0)
+      || (a.dias == null) - (b.dias == null) || (a.dias ?? 0) - (b.dias ?? 0) || b.venta - a.venta).concat(cedis);
+    const col = (t) => `<th>${t}</th>`;
+    $('t-inv').innerHTML = `<thead><tr>${col(cfg.nombre)}${col('Inventario')}${conTransito ? col('En tránsito') : ''}${conPlantilla ? col('Plantilla') + col('Faltan') : ''}${col('Venta 28 días')}${col('Días que alcanza')}</tr></thead><tbody>`
+      + orden.map(f => { const sin = f.piezas <= 0 && f.venta > 0;
+        return `<tr><td>${esc(f.clave)}${sin ? '<span class="etq-sin">Sin producto</span>' : ''}</td><td class="num">${fmt0.format(f.piezas)}</td>`
+          + (conTransito ? `<td class="num">${f.transito ? fmt0.format(f.transito) : '—'}</td>` : '')
+          + (conPlantilla ? `<td class="num">${f.plantilla == null ? '—' : fmt0.format(f.plantilla)}</td><td class="num ${f.faltan ? 'bajo' : ''}">${f.faltan ? fmt0.format(f.faltan) : '—'}</td>` : '')
+          + `<td class="num">${fmt0.format(f.venta)}</td><td class="num ${f.dias != null && f.dias < 14 ? 'bajo' : ''}">${f.dias == null ? '—' : fmt0.format(f.dias)}</td></tr>`; }).join('') + '</tbody>';
+    $('inv-pie').textContent = 'Días que alcanza = inventario ÷ venta diaria promedio de los últimos 28 días. En rojo: menos de 14 días.';
+    caja.classList.remove('oculto');
+  }
+
   // ---------- días que faltan (solo en el panel de cada cadena, al final) ----------
   // Cadenas diarias y hora (México) a la que normalmente ya está la venta de ayer. En todas se marcan los huecos
   // (días sin venta entre días que sí tienen) de los últimos 60 días; en las diarias, también ayer pasada esa hora.
@@ -702,7 +767,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     $('b-tiendas').classList.toggle('oculto', !d.tienda.length); $('b-modelos').classList.toggle('oculto', !d.modelo.length);
     $('b-lineas').classList.toggle('oculto', d.linea.length < 2);
     tablaRanking('tienda'); tablaRanking('modelo'); tablaLineas(d);
-    cargarFaltan(d.c);
+    cargarFaltan(d.c); cargarInventario(d.c);
   }
   $('foco').addEventListener('click', (ev) => { if (ev.target.id === 'quitar-foco') { E.foco = null; cargarDetalle(); } });
 
