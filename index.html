@@ -346,7 +346,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
           <select id="u-rol"><option value="cuenta">Cuenta (solo sus cadenas)</option><option value="general">General (todas las cadenas)</option></select></div>
         <div id="u-g-cadenas"><label>Cadenas que puede ver</label><div class="chips" id="u-cadenas"></div></div>
         <div id="u-g-admin"><label class="check"><input type="checkbox" id="u-admin"> Administrador (puede dar usuarios)</label></div>
-        <div id="u-g-cargas"><label>Puede subir la venta de</label><div class="chips" id="u-cargas"></div></div>
+        <div id="u-g-cargas"><label>Puede subir archivos de</label><div class="chips" id="u-cargas"></div></div>
         <div class="u-botones"><button class="btn" type="submit" id="u-guardar">Dar de alta y mandar invitación</button>
           <button class="btn-link oculto" type="button" id="u-cancelar" style="margin:0">Cancelar</button></div>
         <div class="mensaje" id="u-msg" role="status"></div>
@@ -503,7 +503,8 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     $('usuario-nombre').textContent = perfil.data ? perfil.data.nombre : user.email;
     if (perfil.data && perfil.data.admin) $('ir-usuarios').classList.remove('oculto');
     // Los administradores también pueden subir (para revisar o cubrir a quien la sube normalmente).
-    C.cadenas = perfil.data ? ((perfil.data.cargas || []).length ? perfil.data.cargas : perfil.data.admin ? ['Coppel'] : []) : [];
+    const todas = (cadenas.data || []).map(x => typeof x === 'string' ? x : x.mis_cadenas);
+    C.cadenas = perfil.data ? ((perfil.data.cargas || []).length ? perfil.data.cargas : perfil.data.admin ? todas : []) : [];
     if (C.cadenas.length) $('ir-cargas').classList.remove('oculto');
     E.misCadenas = (cadenas.data || []).map(x => typeof x === 'string' ? x : x.mis_cadenas)
       .sort((a, b) => (ORDEN.indexOf(a) + 99) % 99 - (ORDEN.indexOf(b) + 99) % 99 || a.localeCompare(b));
