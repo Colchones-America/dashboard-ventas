@@ -382,7 +382,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   const qEnlace = new URLSearchParams(location.search), tokenHash = qEnlace.get('token_hash'), tipoToken = qEnlace.get('type');
   const errorEnlace = new URLSearchParams(location.hash.slice(1)).get('error_code');
   const sb = supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
-  const SOLO_PIEZAS = ['Atlas'];                // portales sin pesos (Coppel y Elektra: pesos estimados, ver NOTAS)
+  const SOLO_PIEZAS = [];                // portales sin pesos (Coppel y Elektra: pesos estimados, ver NOTAS)
   const ORDEN = ['Liverpool', 'Palacio de Hierro', 'Sears', 'Coppel', 'Elektra', 'Suburbia', "Sam's Club", 'City Club', 'Atlas'];
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
@@ -660,7 +660,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   const NOTAS = {
     'Coppel': 'Pesos estimados: piezas reales de cada día × precio promedio de cada SKU que reporta Coppel en su periodo.',
     'Elektra': 'Pesos estimados: piezas reales de cada día × precio de venta de cada SKU en la página de Elektra ese día, sin IVA.',
-    'Atlas': 'Sell in: lo que nosotros le vendemos a Atlas (no es su venta al público).',
+    'Atlas': 'Sell in: lo que nosotros le vendemos a Atlas (no es su venta al público). Pesos: total exacto de cada mes, neto de devoluciones; por modelo se reparte según sus piezas.',
   };
   const atrasada = (c) => !E.ultimas[c] || diasEntre(E.ultimas[c], hoy()) > (TOLERANCIA[c] || 2);
   const textoActualizada = (c) => E.ultimas[c] ? `Información actualizada al ${largo(E.ultimas[c])}${SEMANALES[c] ? ' · ' + SEMANALES[c] : ''}` : 'Sin datos todavía';
@@ -800,7 +800,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     const inc = comps().filter(c => incompleto(d.cob, c.k, d.r.n));
     $('aviso-ant').classList.toggle('oculto', !inc.length);
     if (inc.length) $('aviso-ant').textContent = `Del año pasado solo hay venta registrada en ${Math.round(d.cob[inc[0].k] * d.r.n)} de los ${d.r.n} días del periodo, así que el comparativo todavía no es parejo. Se completa con la descarga de la historia del portal.`;
-    $('nota-cadena').classList.toggle('oculto', !(NOTAS[d.c] && (tienePesos(d.c) || d.c === 'Atlas')));
+    $('nota-cadena').classList.toggle('oculto', !(NOTAS[d.c] && tienePesos(d.c)));
     if (NOTAS[d.c]) $('nota-cadena').textContent = NOTAS[d.c];
     $('f-grafica').classList.toggle('oculto', !tienePesos(d.c));
     if (!tienePesos(d.c)) E.grafica = 'piezas';
@@ -1057,7 +1057,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
       { tipo: 'mensual', titulo: 'Reporte mensual de Coppel', ayuda: 'El Excel que manda Coppel a partir del día 7 con la venta del mes anterior (día, tienda, SKU, canal y pesos sin IVA). Con él, ese mes queda con la venta exacta en lugar del estimado.', acepta: '.xlsx,.xls' },
     ],
     'Atlas': [
-      { tipo: 'mensual', titulo: 'Sell in de Atlas', ayuda: 'El archivo "Gráficas Atlas.com - Sell In" actualizado al último mes (trae la historia por modelo y tamaño; los meses que traiga se actualizan y la historia anterior se conserva).', acepta: '.xlsx' },
+      { tipo: 'mensual', titulo: 'Sell in de Atlas', ayuda: 'El archivo "Gráficas Atlas.com - Sell In" actualizado al último mes (trae la historia en piezas por modelo y tamaño y en pesos por mes; los meses que traiga se actualizan y la historia anterior se conserva).', acepta: '.xlsx' },
     ],
     "Sam's Club": [
       { tipo: 'mensual', titulo: "Venta mensual de Sam's", ayuda: 'El Excel "Data Exporter" que manda Sam\'s cada mes con la venta por club, artículo y día. De preferencia con todos los artículos de América (club, Sams.com DSV y catálogo extendido).', acepta: '.xlsx,.xls' },
