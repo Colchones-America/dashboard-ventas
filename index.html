@@ -922,11 +922,13 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     verVista(ir ? 'usuarios' : 'ventas');
     if (ir) { limpiarForm(); await cargarUsuarios(); }
   });
-  $('d-subir').addEventListener('click', () => { verVista('cargas'); pintarCargas(); window.scrollTo(0, 0); });
+  // Desde el panel de una cadena (o con una cadena abierta) solo se ven los espacios de esa cadena.
+  const cadenaAbierta = () => E.vista === 'detalle' && C.cadenas.includes(E.cadena) ? E.cadena : null;
+  $('d-subir').addEventListener('click', () => { verVista('cargas'); pintarCargas(E.cadena); window.scrollTo(0, 0); });
   $('ir-cargas').addEventListener('click', async () => {
     const ir = vistaActual !== 'cargas';
     verVista(ir ? 'cargas' : 'ventas');
-    if (ir) pintarCargas();
+    if (ir) { pintarCargas(cadenaAbierta()); window.scrollTo(0, 0); }
   });
   async function cargarUsuarios() {
     $('u-lista').innerHTML = '<tr><td colspan="6">Cargando…</td></tr>';
@@ -1016,8 +1018,8 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   };
   const OTRO = { tipo: 'otro', titulo: 'Otro archivo', ayuda: 'Cualquier otro archivo de la cadena, por ejemplo la venta de la competencia que te pasa el comprador. Escribe en una línea qué es.', acepta: '.xlsx,.xls,.csv,.pdf' };
   const TITULO_TIPO = { diaria: 'Venta diaria', mensual: 'Reporte mensual', otro: 'Otro' };
-  function pintarCargas() {
-    $('vista-cargas').innerHTML = C.cadenas.map(c => `
+  function pintarCargas(solo) {
+    $('vista-cargas').innerHTML = (solo ? [solo] : C.cadenas).map(c => `
       <div class="panel" style="margin-bottom:20px" data-cadena="${esc(c)}">
         <h2>Subir archivos de ${esc(c)}</h2>
         <div class="sub">Cada archivo en su lugar. Se procesan en menos de una hora (de 9:35 am a 7:35 pm).</div>
