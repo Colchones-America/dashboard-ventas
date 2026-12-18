@@ -383,7 +383,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   const errorEnlace = new URLSearchParams(location.hash.slice(1)).get('error_code');
   const sb = supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
   const SOLO_PIEZAS = [];                // portales sin pesos (Coppel y Elektra: pesos estimados, ver NOTAS)
-  const ORDEN = ['Liverpool', 'Palacio de Hierro', 'Sears', 'Coppel', 'Elektra', 'Suburbia'];
+  const ORDEN = ['Liverpool', 'Palacio de Hierro', 'Sears', 'Coppel', 'Elektra', 'Suburbia', "Sam's Club"];
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   const fmt0 = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 0 });
@@ -465,6 +465,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     'Coppel':            { fondo: '#ffd200', texto: '#0f3f8f', linea: '#1b4fa0', lineaOscuro: '#ffd200' },
     'Elektra':           { fondo: '#e30613', texto: '#ffffff', linea: '#e30613' },
     'Suburbia':          { fondo: '#6d2077', texto: '#ffffff', linea: '#6d2077', lineaOscuro: '#c77fd1' },
+    "Sam's Club":        { fondo: '#0060a9', texto: '#ffffff', linea: '#0060a9', lineaOscuro: '#5aa5e6' },
   };
   const LOGOS = {};  // p. ej. { 'Coppel': 'logos/coppel.svg' }
   const oscuro = () => document.documentElement.dataset.theme === 'dark' ||
@@ -646,13 +647,15 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   const pctTxt = (v) => v == null ? '—' : `${v >= 0 ? '+' : '−'}${pct(v)}`;
   const tienePesos = (c) => !SOLO_PIEZAS.includes(c);
   // Cadenas que publican su venta una vez por semana (el lunes sale la semana que cerró el domingo).
-  const SEMANALES = { 'Suburbia': 'se publica cada lunes' };
+  // Cadenas que no reportan diario: texto junto a la fecha y cuántos días pueden pasar antes de marcarse atrasada.
+  const SEMANALES = { 'Suburbia': 'se publica cada lunes', "Sam's Club": 'se actualiza cada mes' };
+  const TOLERANCIA = { 'Suburbia': 8, "Sam's Club": 40 };
   // Leyendas por cadena (se ven en su panel cuando tiene pesos).
   const NOTAS = {
     'Coppel': 'Pesos estimados: piezas reales de cada día × precio promedio de cada SKU que reporta Coppel en su periodo.',
     'Elektra': 'Pesos estimados: piezas reales de cada día × precio de venta de cada SKU en la página de Elektra ese día, sin IVA.',
   };
-  const atrasada = (c) => !E.ultimas[c] || diasEntre(E.ultimas[c], hoy()) > (SEMANALES[c] ? 8 : 2);
+  const atrasada = (c) => !E.ultimas[c] || diasEntre(E.ultimas[c], hoy()) > (TOLERANCIA[c] || 2);
   const textoActualizada = (c) => E.ultimas[c] ? `Información actualizada al ${largo(E.ultimas[c])}${SEMANALES[c] ? ' · ' + SEMANALES[c] : ''}` : 'Sin datos todavía';
   // ---------- inventario (foto más reciente que bajó el agente) ----------
   // campo: cómo se agrupa el inventario; venta: con qué se cruza la venta de los últimos 28 días.
@@ -1044,6 +1047,9 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     'Coppel': [
       { tipo: 'diaria', titulo: 'Venta diaria del portal', ayuda: 'El Excel "Ventas_60453_…xlsx" que bajas cada día del portal de Coppel (Reportes → Consulta de Ventas por Rango de Fecha). Actualiza el tablero y salen los reportes por correo.', acepta: '.xlsx' },
       { tipo: 'mensual', titulo: 'Reporte mensual de Coppel', ayuda: 'El Excel que manda Coppel a partir del día 7 con la venta del mes anterior (día, tienda, SKU, canal y pesos sin IVA). Con él, ese mes queda con la venta exacta en lugar del estimado.', acepta: '.xlsx,.xls' },
+    ],
+    "Sam's Club": [
+      { tipo: 'mensual', titulo: "Venta mensual de Sam's", ayuda: 'El Excel "Data Exporter" que manda Sam\'s cada mes con la venta por club, artículo y día. De preferencia con todos los artículos de América (club, Sams.com DSV y catálogo extendido).', acepta: '.xlsx,.xls' },
     ],
   };
   const OTRO = { tipo: 'otro', titulo: 'Otro archivo', ayuda: 'Cualquier otro archivo de la cadena, por ejemplo la venta de la competencia que te pasa el comprador. Escribe en una línea qué es.', acepta: '.xlsx,.xls,.csv,.pdf' };
