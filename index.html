@@ -1067,7 +1067,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   const OTRO = { tipo: 'otro', titulo: 'Otro archivo', ayuda: 'Cualquier otro archivo de la cadena, por ejemplo la venta de la competencia que te pasa el comprador. Escribe en una línea qué es.', acepta: '.xlsx,.xls,.csv,.pdf' };
   // Cuentas de Daniel Luévano (18-dic-2026): solo los archivos acordados (Sam's y Atlas); sin "Otro archivo" y, por
   // ahora, sin sección de competencia. City Club y Suburbia sin ningún espacio para subir.
-  const SIN_OTRO = ['Suburbia', 'City Club', "Sam's Club", 'Atlas', 'Dormimundo'];
+  const SIN_OTRO = ['Suburbia', 'City Club', "Sam's Club", 'Atlas', 'Dormilón'];
   const SIN_COMPETENCIA = SIN_OTRO;
   const espaciosDe = (c) => (ESPACIOS[c] || []).concat(SIN_OTRO.includes(c) ? [] : [OTRO]);
   const TITULO_TIPO = { diaria: 'Venta diaria', mensual: 'Reporte mensual', otro: 'Otro' };
