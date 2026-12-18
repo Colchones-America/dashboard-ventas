@@ -529,6 +529,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     // Los administradores también pueden subir (para revisar o cubrir a quien la sube normalmente).
     const todas = (cadenas.data || []).map(x => typeof x === 'string' ? x : x.mis_cadenas);
     C.cadenas = perfil.data ? ((perfil.data.cargas || []).length ? perfil.data.cargas : perfil.data.admin ? todas : []) : [];
+    C.cadenas = C.cadenas.filter(c => espaciosDe(c).length);  // sin espacios de carga no hay botón
     if (C.cadenas.length) $('ir-cargas').classList.remove('oculto');
     E.misCadenas = (cadenas.data || []).map(x => typeof x === 'string' ? x : x.mis_cadenas)
       .sort((a, b) => (ORDEN.indexOf(a) + 99) % 99 - (ORDEN.indexOf(b) + 99) % 99 || a.localeCompare(b));
@@ -1064,13 +1065,16 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     ],
   };
   const OTRO = { tipo: 'otro', titulo: 'Otro archivo', ayuda: 'Cualquier otro archivo de la cadena, por ejemplo la venta de la competencia que te pasa el comprador. Escribe en una línea qué es.', acepta: '.xlsx,.xls,.csv,.pdf' };
+  // Cuentas de Daniel (18-dic-2026): solo los archivos acordados, sin "Otro archivo".
+  const SIN_OTRO = ['Suburbia', 'City Club', "Sam's Club", 'Atlas'];
+  const espaciosDe = (c) => (ESPACIOS[c] || []).concat(SIN_OTRO.includes(c) ? [] : [OTRO]);
   const TITULO_TIPO = { diaria: 'Venta diaria', mensual: 'Reporte mensual', otro: 'Otro' };
   function pintarCargas(solo) {
     $('vista-cargas').innerHTML = (solo ? [solo] : C.cadenas).map(c => `
       <div class="panel" style="margin-bottom:20px" data-cadena="${esc(c)}">
         <h2>Subir archivos de ${esc(c)}</h2>
         <div class="sub">Cada archivo en su lugar. Se procesan en menos de una hora (de 9:35 am a 7:35 pm).</div>
-        <div class="espacios">${(ESPACIOS[c] || []).concat([OTRO]).map(e => `
+        <div class="espacios">${espaciosDe(c).map(e => `
           <div class="espacio" data-tipo="${e.tipo}">
             <h3>${esc(e.titulo)}</h3>
             <div class="sub">${esc(e.ayuda)}</div>
