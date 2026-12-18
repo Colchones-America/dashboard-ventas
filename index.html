@@ -708,8 +708,11 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   function cifraBloque(etq, t, k, medida, compacto, cob, nDias) {
     const a = t[k];
     const fila = (c) => { const b = t[k + '_' + c.k], inc = incompleto(cob, c.k, nDias);
-      return `<div class="comp-fila"><span class="pct ${b && !inc ? clase(variacion(a, b)) : 'neutro-t'}">${b ? pctTxt(variacion(a, b)) : '—'}</span>
-        <span class="contra" title="${c.corto}">${c.corto}${compacto ? '' : b ? ` · ${fmtValor(b, medida)}` : ' · sin dato'}${inc ? ' · año pasado incompleto' : ''}</span></div>`; };
+      // Año pasado incompleto: el porcentaje no significa nada (p. ej. un mes contra un año), así que no se muestra.
+      if (inc) return `<div class="comp-fila"><span class="pct neutro-t">—</span>
+        <span class="contra" title="${c.corto}">${c.corto} · sin datos completos del año pasado</span></div>`;
+      return `<div class="comp-fila"><span class="pct ${b ? clase(variacion(a, b)) : 'neutro-t'}">${b ? pctTxt(variacion(a, b)) : '—'}</span>
+        <span class="contra" title="${c.corto}">${c.corto}${compacto ? '' : b ? ` · ${fmtValor(b, medida)}` : ' · sin dato'}</span></div>`; };
     const sinAnt = comps().every(c => !t[k + '_' + c.k]);
     return `<div class="cifra-bloque"><div class="etq">${etq}</div><div class="valor num">${fmtValor(a, medida)}</div>
       <div class="comps">${sinAnt ? '<div class="comp-fila"><span class="contra">Sin datos del año pasado todavía</span></div>' : comps().map(fila).join('')}</div></div>`;
@@ -850,9 +853,10 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     return `<thead><tr><th></th>${grupo('Piezas')}${pesos ? grupo('Pesos') : ''}</tr>
       <tr><th data-k="clave">${nombre}${flecha('clave')}</th>${sub('piezas')}${pesos ? sub('pesos') : ''}</tr></thead>`;
   }
-  function celdas(x, pesos, fuerte) {
+  // periodoCompleto = false en totales de todo el periodo cuando el año pasado está incompleto: no se muestra el %.
+  function celdas(x, pesos, fuerte, periodoCompleto = true) {
     const grupo = (k, medida) => `<td class="num sep ${fuerte ? 'fuerte' : ''}">${fmtValor(x[k], medida)}</td>` + comps().map(c => {
-      const b = x[k + '_' + c.k], p = variacion(x[k], b);
+      const b = periodoCompleto || !E.det || !incompleto(E.det.cob, c.k, E.det.r.n) ? x[k + '_' + c.k] : null, p = variacion(x[k], b);
       return `<td class="num ${clase(p)}" title="Año pasado: ${fmtValor(b, medida)}">${b ? pctTxt(p) : '—'}</td>`; }).join('');
     return grupo('piezas', 'piezas') + (pesos ? grupo('pesos', 'pesos') : '');
   }
@@ -861,7 +865,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     $('t-tabla-periodo').textContent = largoP ? 'Mes por mes' : 'Día por día';
     $('t-dias').innerHTML = encabezado(largoP ? 'Mes' : 'Día', pesos, null, 'Venta')
       + `<tbody>${filas.map(x => `<tr><td>${esc(x.nombre)}</td>${celdas(x, pesos, true)}</tr>`).join('')}</tbody>`
-      + (filas.length > 1 ? `<tfoot><tr><td>Total</td>${celdas(d.tot, pesos, true)}</tr></tfoot>` : '');
+      + (filas.length > 1 ? `<tfoot><tr><td>Total</td>${celdas(d.tot, pesos, true, false)}</tr></tfoot>` : '');
     $('b-tabla-periodo').classList.toggle('oculto', d.dias.length === 1);
   }
   function tablaRanking(tipo) {
@@ -875,7 +879,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
       return o.dir * ((x ?? -Infinity) - (y ?? -Infinity)); });
     const max = 300;
     $('t-' + tipo).innerHTML = encabezado(tipo === 'tienda' ? 'Tienda' : 'Modelo', pesos, o, etiquetaActual())
-      + `<tbody>${filas.slice(0, max).map(x => `<tr class="clic" data-tipo="${tipo}" data-valor="${esc(x.clave)}"><td>${esc(x.clave)}</td>${celdas(x, pesos)}</tr>`).join('')
+      + `<tbody>${filas.slice(0, max).map(x => `<tr class="clic" data-tipo="${tipo}" data-valor="${esc(x.clave)}"><td>${esc(x.clave)}</td>${celdas(x, pesos, false, false)}</tr>`).join('')
         || `<tr><td colspan="7" class="tenue">Sin resultados.</td></tr>`}</tbody>`;
     const conVenta = d[tipo].filter(x => x.piezas > 0).length;
     $('p-' + tipo).textContent = `${fmt0.format(conVenta)} ${tipo === 'tienda' ? 'tiendas' : 'modelos'} con venta en el periodo`
@@ -885,7 +889,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   function tablaLineas(d) {
     const pesos = tienePesos(d.c);
     $('t-linea').innerHTML = encabezado('Línea', pesos, null, etiquetaActual())
-      + `<tbody>${d.linea.slice().sort((a, b) => b.piezas - a.piezas).map(x => `<tr><td>${esc(x.clave)}</td>${celdas(x, pesos)}</tr>`).join('')}</tbody>`;
+      + `<tbody>${d.linea.slice().sort((a, b) => b.piezas - a.piezas).map(x => `<tr><td>${esc(x.clave)}</td>${celdas(x, pesos, false, false)}</tr>`).join('')}</tbody>`;
   }
   ['tienda', 'modelo'].forEach(tipo => {
     $('t-' + tipo).addEventListener('click', (ev) => {
