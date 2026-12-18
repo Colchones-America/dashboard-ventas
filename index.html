@@ -633,7 +633,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     caja.innerHTML = faltan.length ? `<span class="t">Falta${faltan.length > 1 ? 'n' : ''}</span><span class="dias">${faltan.map(f => `<span class="dia">${diaSemana(f)} ${corto(f)}</span>`).join('')}</span>` : '';
   }
   // Comparativo incompleto: el año pasado tiene venta en menos del 75% de los días del periodo.
-  const incompleto = (cob, k, nDias) => nDias > 1 && cob && cob[k] < 0.75;
+  const incompleto = (cob, k, nDias) => nDias > 1 && cob && cob[k] > 0 && cob[k] < 0.75;  // sin nada del año pasado ya lo dice la cifra
   function cifraBloque(etq, t, k, medida, compacto, cob, nDias) {
     const a = t[k];
     const fila = (c) => { const b = t[k + '_' + c.k], inc = incompleto(cob, c.k, nDias);
