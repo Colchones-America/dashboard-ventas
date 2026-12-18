@@ -635,8 +635,11 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     sumar(a.data, '', ''); sumar(s.data, 's', '_s'); sumar(f.data, 'f', '_f');
     const tot = { piezas: 0, pesos: null, piezas_s: 0, pesos_s: null, piezas_f: 0, pesos_f: null };
     dias.forEach(x => { for (const k in tot) if (x[k] != null) tot[k] = (tot[k] || 0) + x[k]; });
-    // Cobertura: en cuántos días del año pasado hay venta registrada. Si faltan muchos, el comparativo no es parejo.
-    const cob = (k) => dias.filter(x => x['piezas_' + k] > 0).length / dias.length;
+    // Cobertura: de los días con venta registrada este periodo, en cuántos también hay del año pasado. Si faltan muchos,
+    // el comparativo no es parejo. (Se mide contra los días con dato, no contra el calendario: las cadenas que reportan
+    // por mes traen un solo día por mes y ese día sí es comparable.)
+    const conDato = dias.filter(x => x.piezas > 0).length || dias.length;
+    const cob = (k) => Math.min(1, dias.filter(x => x['piezas_' + k] > 0).length / conDato);
     return { dias, tot, cob: { s: cob('s'), f: cob('f') } };
   }
   const params = (cadena, foco) => ({ p_cadenas: [cadena], p_tienda: foco && foco.tipo === 'tienda' ? foco.valor : null,
