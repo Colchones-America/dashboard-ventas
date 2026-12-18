@@ -382,8 +382,8 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   const qEnlace = new URLSearchParams(location.search), tokenHash = qEnlace.get('token_hash'), tipoToken = qEnlace.get('type');
   const errorEnlace = new URLSearchParams(location.hash.slice(1)).get('error_code');
   const sb = supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
-  const SOLO_PIEZAS = [];                // portales sin pesos (Coppel y Elektra: pesos estimados, ver NOTAS)
-  const ORDEN = ['Liverpool', 'Palacio de Hierro', 'Sears', 'Coppel', 'Elektra', 'Suburbia', "Sam's Club"];
+  const SOLO_PIEZAS = ['Atlas'];                // portales sin pesos (Coppel y Elektra: pesos estimados, ver NOTAS)
+  const ORDEN = ['Liverpool', 'Palacio de Hierro', 'Sears', 'Coppel', 'Elektra', 'Suburbia', "Sam's Club", 'Atlas'];
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   const fmt0 = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 0 });
@@ -465,6 +465,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     'Coppel':            { fondo: '#ffd200', texto: '#0f3f8f', linea: '#1b4fa0', lineaOscuro: '#ffd200' },
     'Elektra':           { fondo: '#e30613', texto: '#ffffff', linea: '#e30613' },
     'Suburbia':          { fondo: '#6d2077', texto: '#ffffff', linea: '#6d2077', lineaOscuro: '#c77fd1' },
+    'Atlas':             { fondo: '#1f4e79', texto: '#ffffff', linea: '#1f4e79', lineaOscuro: '#7fb2e5' },
     "Sam's Club":        { fondo: '#0060a9', texto: '#ffffff', linea: '#0060a9', lineaOscuro: '#5aa5e6' },
   };
   const LOGOS = {};  // p. ej. { 'Coppel': 'logos/coppel.svg' }
@@ -648,8 +649,9 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   const tienePesos = (c) => !SOLO_PIEZAS.includes(c);
   // Cadenas que publican su venta una vez por semana (el lunes sale la semana que cerró el domingo).
   // Cadenas que no reportan diario: texto junto a la fecha y cuántos días pueden pasar antes de marcarse atrasada.
-  const SEMANALES = { 'Suburbia': 'se publica cada lunes', "Sam's Club": 'se actualiza cada mes' };
-  const TOLERANCIA = { 'Suburbia': 8, "Sam's Club": 40 };
+  const SEMANALES = { 'Suburbia': 'se publica cada lunes', "Sam's Club": 'se actualiza cada mes',
+                      'Atlas': 'sell in: lo que le vendemos a Atlas, por mes' };
+  const TOLERANCIA = { 'Suburbia': 8, "Sam's Club": 40, 'Atlas': 40 };
   // Leyendas por cadena (se ven en su panel cuando tiene pesos).
   const NOTAS = {
     'Coppel': 'Pesos estimados: piezas reales de cada día × precio promedio de cada SKU que reporta Coppel en su periodo.',
@@ -717,6 +719,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   const horaMX = () => +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Mexico_City', hour: 'numeric', hourCycle: 'h23' }).format(new Date());
   async function cargarFaltan(c) {
     const caja = $('d-faltan'), ayer = sumarDias(hoy(), -1), desde = sumarDias(hoy(), -60);
+    if ((TOLERANCIA[c] || 0) >= 40) { caja.classList.add('oculto'); return; }  // mensuales: no hay venta por día
     const { data, error } = await sb.rpc('venta_diaria', { p_cadenas: [c], p_desde: desde, p_hasta: ayer });
     if (error || !data || E.cadena !== c) return;
     const hay = new Set(data.map(r => r.fecha)), fechas = [...hay].sort();
@@ -1047,6 +1050,9 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     'Coppel': [
       { tipo: 'diaria', titulo: 'Venta diaria del portal', ayuda: 'El Excel "Ventas_60453_…xlsx" que bajas cada día del portal de Coppel (Reportes → Consulta de Ventas por Rango de Fecha). Actualiza el tablero y salen los reportes por correo.', acepta: '.xlsx' },
       { tipo: 'mensual', titulo: 'Reporte mensual de Coppel', ayuda: 'El Excel que manda Coppel a partir del día 7 con la venta del mes anterior (día, tienda, SKU, canal y pesos sin IVA). Con él, ese mes queda con la venta exacta en lugar del estimado.', acepta: '.xlsx,.xls' },
+    ],
+    'Atlas': [
+      { tipo: 'mensual', titulo: 'Sell in de Atlas', ayuda: 'El archivo "Gráficas Atlas.com - Sell In" actualizado al último mes (trae toda la historia por modelo y tamaño; cada vez que lo subes reemplaza al anterior).', acepta: '.xlsx' },
     ],
     "Sam's Club": [
       { tipo: 'mensual', titulo: "Venta mensual de Sam's", ayuda: 'El Excel "Data Exporter" que manda Sam\'s cada mes con la venta por club, artículo y día. De preferencia con todos los artículos de América (club, Sams.com DSV y catálogo extendido).', acepta: '.xlsx,.xls' },
