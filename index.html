@@ -388,7 +388,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   const errorEnlace = new URLSearchParams(location.hash.slice(1)).get('error_code');
   const sb = supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
   const SOLO_PIEZAS = [];                // portales sin pesos (Coppel y Elektra: pesos estimados, ver NOTAS)
-  const ORDEN = ['Liverpool', 'Palacio de Hierro', 'Sears', 'Coppel', 'Elektra', 'Suburbia', "Sam's Club", 'City Club', 'Supercolchones', 'Atlas'];
+  const ORDEN = ['Liverpool', 'Palacio de Hierro', 'Sears', 'Coppel', 'Elektra', 'Suburbia', "Sam's Club", 'City Club', 'Supercolchones', 'Atlas', 'Mercado Libre', 'Amazon', 'Home Depot'];
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   const fmt0 = new Intl.NumberFormat('es-MX', { maximumFractionDigits: 0 });
@@ -471,6 +471,9 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     'Elektra':           { fondo: '#e30613', texto: '#ffffff', linea: '#e30613' },
     'Suburbia':          { fondo: '#6d2077', texto: '#ffffff', linea: '#6d2077', lineaOscuro: '#c77fd1' },
     'Atlas':             { fondo: '#1f4e79', texto: '#ffffff', linea: '#1f4e79', lineaOscuro: '#7fb2e5' },
+    'Mercado Libre':     { fondo: '#ffe600', texto: '#2d3277', linea: '#c9b400', lineaOscuro: '#ffe600' },
+    'Amazon':            { fondo: '#232f3e', texto: '#ffffff', linea: '#ff9900', lineaOscuro: '#ff9900' },
+    'Home Depot':        { fondo: '#f96302', texto: '#ffffff', linea: '#f96302', lineaOscuro: '#ff9a55' },
     'Supercolchones':    { fondo: '#003b71', texto: '#ffffff', linea: '#003b71', lineaOscuro: '#6fa8dc' },
     'City Club':         { fondo: '#c8102e', texto: '#ffffff', linea: '#c8102e', lineaOscuro: '#f2737f' },
     "Sam's Club":        { fondo: '#0060a9', texto: '#ffffff', linea: '#0060a9', lineaOscuro: '#5aa5e6' },
@@ -485,8 +488,8 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   // Categorías: Colchones (colchones, box y juegos), Marketplace y Blancos. El usuario solo ve las que tiene permitidas
   // (la base de datos ya filtra); aquí elige cuáles sumar.
   const CATEG = ['Colchones', 'Marketplace', 'Blancos'];
-  const CATEG_CADENA = { 'Liverpool': CATEG, 'Palacio de Hierro': ['Colchones', 'Blancos'], 'Sears': ['Colchones', 'Blancos'],
-                         'Coppel': ['Colchones', 'Blancos'] };
+  const CATEG_CADENA = { 'Liverpool': CATEG, 'Palacio de Hierro': CATEG, 'Sears': CATEG, 'Coppel': ['Colchones', 'Blancos'],
+                         'Mercado Libre': ['Marketplace'], 'Amazon': ['Marketplace'], 'Home Depot': ['Marketplace'] };
   const CATEG_TXT = { Colchones: 'Colchones, box y juegos', Marketplace: 'Marketplace', Blancos: 'Blancos' };
   const permitidas = {};  // cadena -> categorías que puede ver este usuario (sin entrada = todas)
   const categDe = (c) => (CATEG_CADENA[c] || ['Colchones']).filter(k => !permitidas[c] || permitidas[c].includes(k));
@@ -689,13 +692,14 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   const tienePesos = (c) => !SOLO_PIEZAS.includes(c);
   // Cadenas que publican su venta una vez por semana (el lunes sale la semana que cerró el domingo).
   // Cadenas que no reportan diario: texto junto a la fecha y cuántos días pueden pasar antes de marcarse atrasada.
-  const SEMANALES = { 'Suburbia': 'se publica cada lunes', 'City Club': 'por ahora, por mes', 'Supercolchones': 'se actualiza cada mes', "Sam's Club": 'se actualiza cada mes',
+  const SEMANALES = { 'Amazon': 'por mes', 'Suburbia': 'se publica cada lunes', 'City Club': 'por ahora, por mes', 'Supercolchones': 'se actualiza cada mes', "Sam's Club": 'se actualiza cada mes',
                       'Atlas': 'sell in, por mes' };
-  const TOLERANCIA = { 'Suburbia': 8, 'City Club': 40, 'Supercolchones': 40, "Sam's Club": 40, 'Atlas': 40 };
+  const TOLERANCIA = { 'Amazon': 40, 'Home Depot': 15, 'Mercado Libre': 7, 'Suburbia': 8, 'City Club': 40, 'Supercolchones': 40, "Sam's Club": 40, 'Atlas': 40 };
   // Leyendas por cadena (se ven en su panel cuando tiene pesos).
   const NOTAS = {
     'Coppel': 'Pesos estimados: piezas reales de cada día × precio promedio de cada SKU que reporta Coppel en su periodo.',
     'Elektra': 'Hasta el 29 de noviembre la venta es por semana (en el domingo) con los pesos reales de Elektra. Desde el 30 de noviembre es por día y los pesos son estimados: piezas reales × precio de cada SKU en la página de Elektra ese día, sin IVA.',
+    'Amazon': 'Por mes. Pesos: lo que reporta Amazon como ganancia por envíos; piezas: enviadas menos devoluciones.',
     'Supercolchones': 'Pesos: total exacto de cada mes; por modelo se reparte según sus piezas.',
     'Atlas': 'Sell in: lo que nosotros le vendemos a Atlas (no es su venta al público). Pesos: total exacto de cada mes, neto de devoluciones; por modelo se reparte según sus piezas.',
   };
@@ -1024,8 +1028,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   }
   // Categorías de venta de cada cadena. Un usuario de cuenta puede ver todas o solo algunas de cada cadena.
   const CATS = ['Colchones', 'Marketplace', 'Blancos'];
-  const CATS_CADENA = { 'Liverpool': CATS, 'Palacio de Hierro': ['Colchones', 'Blancos'], 'Sears': ['Colchones', 'Blancos'],
-                        'Coppel': ['Colchones', 'Blancos'] };
+  const CATS_CADENA = { 'Liverpool': CATS, 'Palacio de Hierro': CATS, 'Sears': CATS, 'Coppel': ['Colchones', 'Blancos'] };
   const CAT_NOMBRE = { Colchones: 'Colchones, box y juegos', Marketplace: 'Marketplace', Blancos: 'Blancos' };
   let catsU = {};  // cadena -> categorías marcadas (sin entrada = todas)
   function pintarCatsU() {
