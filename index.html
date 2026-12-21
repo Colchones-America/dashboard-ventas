@@ -793,6 +793,9 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   async function cargarFaltan(c) {
     const caja = $('d-faltan'), ayer = sumarDias(hoy(), -1), desde = sumarDias(hoy(), -60);
     if ((TOLERANCIA[c] || 0) >= 40) { caja.classList.add('oculto'); return; }  // mensuales: no hay venta por día
+    // Marketplace: la venta viene pedido por pedido, así que un día sin pedidos es venta cero, no un día que falta.
+    const soloMkp = (CATEG_CADENA[c] || CATEG).filter(k => categSel.has(k)).every(k => k === 'Marketplace');
+    if (soloMkp) { caja.classList.add('oculto'); return; }
     const { data, error } = await rpcV('venta_diaria', { p_cadenas: [c], p_desde: desde, p_hasta: ayer });
     if (error || !data || E.cadena !== c) return;
     // En la historia semanal o mensual (HISTORIA) solo hay un día por semana o por mes: ahí no se buscan huecos.
