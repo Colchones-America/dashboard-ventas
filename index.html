@@ -277,6 +277,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
         <div class="segmentos" id="f-periodo">
           <button data-v="dia">Último día</button><button data-v="semana">Semana</button><button data-v="mes">Mes</button><button data-v="anio">Año</button>
         </div>
+        <div class="segmentos oculto" id="f-cats" title="Categorías"></div>
         <div class="p-nav" id="p-nav">
           <button type="button" id="p-ant" aria-label="Periodo anterior">‹</button><span id="p-nombre"></span><button type="button" id="p-sig" aria-label="Periodo siguiente">›</button>
         </div>
@@ -481,6 +482,25 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
 
   // ---------- estado ----------
   const C = { cadenas: [] };  // cadenas cuya venta puede subir este usuario (apartado "Subir venta")
+  // Categorías: Colchones (colchones, box y juegos), Marketplace y Blancos. El usuario solo ve las que tiene permitidas
+  // (la base de datos ya filtra); aquí elige cuáles sumar.
+  const CATEG = ['Colchones', 'Marketplace', 'Blancos'];
+  const CATEG_CADENA = { 'Liverpool': CATEG, 'Palacio de Hierro': ['Colchones', 'Blancos'], 'Sears': ['Colchones', 'Blancos'],
+                         'Coppel': ['Colchones', 'Blancos'] };
+  const CATEG_TXT = { Colchones: 'Colchones, box y juegos', Marketplace: 'Marketplace', Blancos: 'Blancos' };
+  const permitidas = {};  // cadena -> categorías que puede ver este usuario (sin entrada = todas)
+  const categDe = (c) => (CATEG_CADENA[c] || ['Colchones']).filter(k => !permitidas[c] || permitidas[c].includes(k));
+  const categVisibles = () => { const cs = E.vista === 'detalle' ? [E.cadena] : E.misCadenas;
+    return CATEG.filter(k => cs.some(c => categDe(c).includes(k))); };
+  let categSel = new Set(CATEG);
+  const pCategorias = () => { const v = categVisibles(); const s = v.filter(k => categSel.has(k));
+    return s.length === v.length ? null : s; };
+  const rpcV = (fn, args) => sb.rpc(fn, { ...args, p_categorias: pCategorias() });
+  function pintarCategorias() {
+    const v = categVisibles();
+    $('f-cats').classList.toggle('oculto', v.length < 2);
+    $('f-cats').innerHTML = v.map(k => `<button data-k="${k}" aria-pressed="${categSel.has(k)}">${CATEG_TXT[k]}</button>`).join('');
+  }
   const E = { periodo: 'mes', paso: 0, desde: null, hasta: null, grafica: 'piezas', misCadenas: [], ultimas: {}, vista: 'resumen',
               cadena: null, foco: null, det: null, buscar: { tienda: '', modelo: '' },
               orden: { tienda: { col: 'piezas', dir: -1 }, modelo: { col: 'piezas', dir: -1 } } };
@@ -529,6 +549,8 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
       sb.from('perfiles').select('nombre, rol, admin, cargas').eq('user_id', user.id).maybeSingle(),
       sb.rpc('mis_cadenas'), sb.rpc('ultima_fecha'),
     ]);
+    const { data: pcs } = await sb.from('perfil_cadenas').select('cadena, categorias').eq('user_id', user.id);
+    (pcs || []).forEach(x => { if (x.categorias) permitidas[x.cadena] = x.categorias; });
     $('usuario-nombre').textContent = perfil.data ? perfil.data.nombre : user.email;
     if (perfil.data && perfil.data.admin) $('ir-usuarios').classList.remove('oculto');
     // Los administradores también pueden subir (para revisar o cubrir a quien la sube normalmente).
@@ -556,12 +578,20 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   }
   $('nav-cadenas').addEventListener('click', (ev) => {
     const b = ev.target.closest('button'); if (!b) return;
-    if (b.dataset.c) abrirCadena(b.dataset.c); else { E.vista = 'resumen'; E.foco = null; pintarNav(); recargar(); }
+    if (b.dataset.c) abrirCadena(b.dataset.c); else { E.vista = 'resumen'; E.foco = null; pintarNav(); pintarCategorias(); recargar(); }
     window.scrollTo({ top: 0 });
   });
-  function abrirCadena(c) { E.vista = 'detalle'; E.cadena = c; E.foco = null; E.buscar = { tienda: '', modelo: '' };
+  function abrirCadena(c) { E.vista = 'detalle'; E.cadena = c; E.foco = null; E.buscar = { tienda: '', modelo: '' }; pintarCategorias();
     document.querySelectorAll('.buscar').forEach(i => { i.value = ''; }); pintarNav(); recargar(); }
+  $('f-cats').addEventListener('click', (ev) => {
+    const b = ev.target.closest('button'); if (!b) return;
+    const k = b.dataset.k, vis = categVisibles();
+    if (categSel.has(k) && vis.filter(x => categSel.has(x)).length === 1) return;  // al menos una
+    categSel.has(k) ? categSel.delete(k) : categSel.add(k);
+    pintarCategorias(); recargar();
+  });
   function pintarControles() {
+    pintarCategorias();
     document.querySelectorAll('#f-periodo button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === E.periodo));
     $('p-nav').classList.toggle('oculto', E.periodo === 'rango');
     $('p-sig').disabled = !E.paso;
@@ -615,8 +645,8 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   async function ranking(campo, P, r, limite) {
     const base = { ...P, p_campo: campo, p_desde: r.d, p_hasta: r.h, p_limite: limite };
     const [s, f] = await Promise.all([
-      sb.rpc('venta_ranking', { ...base, p_desde_ant: r.sd, p_hasta_ant: r.sh }),
-      sb.rpc('venta_ranking', { ...base, p_desde_ant: r.fd, p_hasta_ant: r.fh }),
+      rpcV('venta_ranking', { ...base, p_desde_ant: r.sd, p_hasta_ant: r.sh }),
+      rpcV('venta_ranking', { ...base, p_desde_ant: r.fd, p_hasta_ant: r.fh }),
     ]);
     const mapa = {};
     const fila = (x) => mapa[x.clave] || (mapa[x.clave] = { clave: x.clave, piezas: n(x.piezas), pesos: n(x.pesos),
@@ -627,9 +657,9 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   }
   async function diario(P, r) {
     const [a, s, f] = await Promise.all([
-      sb.rpc('venta_diaria', { ...P, p_desde: r.d, p_hasta: r.h }),
-      sb.rpc('venta_diaria', { ...P, p_desde: r.sd, p_hasta: r.sh }),
-      sb.rpc('venta_diaria', { ...P, p_desde: r.fd, p_hasta: r.fh }),
+      rpcV('venta_diaria', { ...P, p_desde: r.d, p_hasta: r.h }),
+      rpcV('venta_diaria', { ...P, p_desde: r.sd, p_hasta: r.sh }),
+      rpcV('venta_diaria', { ...P, p_desde: r.fd, p_hasta: r.fh }),
     ]);
     const dias = [], idx = {};
     for (let i = 0; i < r.n; i++) {
@@ -687,7 +717,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     const ayer = sumarDias(hoy(), -1), desde = sumarDias(ayer, -27);
     const [inv, ven] = await Promise.all([
       sb.rpc('inventario_por', { p_cadena: c, p_campo: cfg.campo }),
-      sb.rpc('venta_ranking', { p_campo: cfg.venta, p_cadenas: [c], p_desde: desde, p_hasta: ayer, p_desde_ant: desde, p_hasta_ant: ayer, p_limite: 5000 }),
+      rpcV('venta_ranking', { p_campo: cfg.venta, p_cadenas: [c], p_desde: desde, p_hasta: ayer, p_desde_ant: desde, p_hasta_ant: ayer, p_limite: 5000 }),
     ]);
     if (E.cadena !== c) return;
     const filasInv = (inv.data || []).filter(x => x.clave);
@@ -732,7 +762,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   async function cargarFaltan(c) {
     const caja = $('d-faltan'), ayer = sumarDias(hoy(), -1), desde = sumarDias(hoy(), -60);
     if ((TOLERANCIA[c] || 0) >= 40) { caja.classList.add('oculto'); return; }  // mensuales: no hay venta por día
-    const { data, error } = await sb.rpc('venta_diaria', { p_cadenas: [c], p_desde: desde, p_hasta: ayer });
+    const { data, error } = await rpcV('venta_diaria', { p_cadenas: [c], p_desde: desde, p_hasta: ayer });
     if (error || !data || E.cadena !== c) return;
     const hay = new Set(data.map(r => r.fecha)), fechas = [...hay].sort();
     let hasta = fechas.length ? fechas[fechas.length - 1] : null;
