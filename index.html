@@ -725,7 +725,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   // Leyendas por cadena (se ven en su panel cuando tiene pesos).
   const NOTAS = {
     'Coppel': 'Pesos estimados: piezas reales de cada día × precio promedio de cada SKU que reporta Coppel en su periodo.',
-    'Elektra': 'De junio 2023 a noviembre 2024 la venta es por mes (en el último día del mes); de diciembre 2024 al 29 de noviembre 2026 es por semana (en el domingo), con los pesos reales de Elektra. Las tiendas que ya cerraron salen como "CD sin identificar". Desde el 30 de noviembre es por día y los pesos son estimados: piezas reales × precio de cada SKU en la página de Elektra ese día, sin IVA.',
+    'Elektra': 'De junio 2023 a noviembre 2024 la venta es por mes (en el último día del mes); de diciembre 2024 al 29 de noviembre 2026 es por semana (en el domingo), con los pesos reales de Elektra. Las tiendas que ya cerraron salen como "CD sin identificar". Desde el 30 de noviembre es por día; los pesos son estimados (piezas reales × precio de cada SKU en la página de Elektra ese día, sin IVA) hasta que se sube el archivo SEMANA de Elektra, que los cambia por los pesos reales.',
     'Amazon': 'Por mes. Pesos: lo que reporta Amazon como ganancia por envíos; piezas: enviadas menos devoluciones.',
     'Supercolchones': 'Pesos: total exacto de cada mes; por modelo se reparte según sus piezas.',
     'Atlas': 'Sell in: lo que nosotros le vendemos a Atlas (no es su venta al público). Pesos: total exacto de cada mes, neto de devoluciones; por modelo se reparte según sus piezas.',
@@ -795,7 +795,8 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     if ((TOLERANCIA[c] || 0) >= 40) { caja.classList.add('oculto'); return; }  // mensuales: no hay venta por día
     const { data, error } = await rpcV('venta_diaria', { p_cadenas: [c], p_desde: desde, p_hasta: ayer });
     if (error || !data || E.cadena !== c) return;
-    const hay = new Set(data.map(r => r.fecha)), fechas = [...hay].sort();
+    // En la historia semanal o mensual (HISTORIA) solo hay un día por semana o por mes: ahí no se buscan huecos.
+    const hist = HISTORIA[c], hay = new Set(data.map(r => r.fecha)), fechas = [...hay].filter(f => !hist || f > hist.semana).sort();
     let hasta = fechas.length ? fechas[fechas.length - 1] : null;
     if (DIARIAS[c] != null && horaMX() >= DIARIAS[c]) hasta = ayer;
     const faltan = [];
@@ -1152,6 +1153,9 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     ],
     'Atlas': [
       { tipo: 'mensual', titulo: 'Sell in de Atlas', ayuda: 'El archivo "Gráficas Atlas.com - Sell In" actualizado al último mes (trae la historia en piezas por modelo y tamaño y en pesos por mes; los meses que traiga se actualizan y la historia anterior se conserva).', acepta: '.xlsx' },
+    ],
+    'Elektra': [
+      { tipo: 'mensual', titulo: 'Archivo SEMANA de Elektra', ayuda: 'El Excel "SEMANA N" de Elektra (venta por tienda y SKU de las últimas 16 semanas). Basta con subirlo una vez al mes: esas semanas pasan del precio estimado a los pesos reales de Elektra. El nombre tiene que decir la semana, por ejemplo "SEMANA 50.xlsx".', acepta: '.xlsx' },
     ],
     'Supercolchones': [
       { tipo: 'mensual', titulo: 'Venta mensual de Supercolchones', ayuda: 'El archivo "Ventas SC <mes>" con la hoja Concentrado (trae la historia; los meses que traiga se actualizan y la historia anterior se conserva).', acepta: '.xlsx' },
