@@ -178,6 +178,9 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
 .chip[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--surface); font-weight: 600; }
 .u-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 4px 20px; align-items: end; }
 .u-form #u-g-cadenas, .u-form #u-g-cargas, .u-form .u-botones, .u-form .mensaje { grid-column: 1 / -1; }
+.u-cats { margin-top: 10px; display: grid; gap: 6px; }
+.u-cats .u-cat { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.u-cats .u-cat > span { min-width: 140px; color: var(--muted); font-size: 14px; }
 .u-form label.check { display: flex; gap: 8px; align-items: center; color: var(--ink); margin-top: 14px; }
 .u-botones { display: flex; gap: 18px; align-items: center; margin-top: 18px; }
 .u-tabla th, .u-tabla td { text-align: left; cursor: default; }
@@ -354,7 +357,8 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
         <div><label for="u-correo">Correo</label><input id="u-correo" type="email" required></div>
         <div><label for="u-rol">Tipo</label>
           <select id="u-rol"><option value="cuenta">Cuenta (solo sus cadenas)</option><option value="general">General (todas las cadenas)</option></select></div>
-        <div id="u-g-cadenas"><label>Cadenas que puede ver</label><div class="chips" id="u-cadenas"></div></div>
+        <div id="u-g-cadenas"><label>Cadenas que puede ver</label><div class="chips" id="u-cadenas"></div>
+          <div id="u-cats" class="u-cats"></div></div>
         <div id="u-g-admin"><label class="check"><input type="checkbox" id="u-admin"> Administrador (puede dar usuarios)</label></div>
         <div id="u-g-cargas"><label>Puede subir archivos de</label><div class="chips" id="u-cargas"></div></div>
         <div class="u-botones"><button class="btn" type="submit" id="u-guardar">Dar de alta y mandar invitación</button>
@@ -979,7 +983,8 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     $('u-lista').innerHTML = U.usuarios.map(u => `<div class="u-fila">
       <div class="u-quien"><b>${esc(u.nombre || '—')}</b>${u.admin ? '<span class="etiqueta">Admin</span>' : ''}<div class="tenue">${esc(u.correo)}</div>
         <span class="u-estado ${u.pendiente ? 'pend' : ''}">${u.pendiente ? 'Invitación enviada · aún no entra' : 'Activo · entró ' + fechaCorta(u.ultimo_acceso)}</span></div>
-      <div class="u-acceso">Ve: <b>${u.rol === 'general' ? 'Todas las cadenas' : esc(lista(u.cadenas))}</b>
+      <div class="u-acceso">Ve: <b>${u.rol === 'general' ? 'Todas las cadenas' : esc(lista((u.cadenas || []).map(c =>
+          u.categorias && u.categorias[c] ? `${c} (solo ${u.categorias[c].map(k => CAT_NOMBRE[k].toLowerCase()).join(' y ')})` : c)))}</b>
         <div class="tenue">Sube archivos: ${esc(lista(u.cargas))}</div></div>
       <div class="u-acc"><button class="btn-link" data-a="editar" data-id="${u.user_id}">Editar</button>
         <button class="btn-link" data-a="reenviar" data-id="${u.user_id}">${u.pendiente ? 'Reenviar invitación' : 'Cambiar contraseña'}</button>
@@ -987,11 +992,35 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     </div>`).join('')
       || '<p class="tenue">Todavía no hay usuarios.</p>';
   }
-  function pintarChipsU(marcadas, cargas) {
+  // Categorías de venta de cada cadena. Un usuario de cuenta puede ver todas o solo algunas de cada cadena.
+  const CATS = ['Colchones', 'Marketplace', 'Blancos'];
+  const CATS_CADENA = { 'Liverpool': CATS, 'Palacio de Hierro': ['Colchones', 'Blancos'], 'Sears': ['Colchones', 'Blancos'],
+                        'Coppel': ['Colchones', 'Blancos'] };
+  const CAT_NOMBRE = { Colchones: 'Colchones, box y juegos', Marketplace: 'Marketplace', Blancos: 'Blancos' };
+  let catsU = {};  // cadena -> categorías marcadas (sin entrada = todas)
+  function pintarCatsU() {
+    const marcadas = [...document.querySelectorAll('#u-cadenas .chip[aria-pressed=true]')].map(x => x.dataset.c)
+      .filter(c => (CATS_CADENA[c] || []).length > 1);
+    $('u-cats').innerHTML = marcadas.length ? '<label>Qué ve de cada cadena</label>' + marcadas.map(c => {
+      const sel = catsU[c] || CATS_CADENA[c];
+      return `<div class="u-cat"><span>${esc(c)}</span>${CATS_CADENA[c].map(k =>
+        `<button type="button" class="chip" data-c="${esc(c)}" data-k="${k}" aria-pressed="${sel.includes(k)}">${CAT_NOMBRE[k]}</button>`).join('')}</div>`;
+    }).join('') : '';
+  }
+  $('u-cats').addEventListener('click', (ev) => {
+    const b = ev.target.closest('.chip'); if (!b) return;
+    const c = b.dataset.c, k = b.dataset.k, sel = new Set(catsU[c] || CATS_CADENA[c]);
+    sel.has(k) ? sel.delete(k) : sel.add(k);
+    if (!sel.size) return;  // al menos una
+    catsU[c] = CATS_CADENA[c].filter(x => sel.has(x)); pintarCatsU();
+  });
+  function pintarChipsU(marcadas, cargas, categorias) {
+    catsU = Object.assign({}, categorias || {});
     $('u-cadenas').innerHTML = U.cadenas.map(c => `<button type="button" class="chip" data-c="${c}" aria-pressed="${marcadas.includes(c)}">${c}</button>`).join('');
+    pintarCatsU();
     $('u-cargas').innerHTML = (U.conCarga || []).map(c => `<button type="button" class="chip" data-c="${c}" aria-pressed="${(cargas || []).includes(c)}">${c}</button>`).join('');
   }
-  ['u-cadenas', 'u-cargas'].forEach(id => $(id).addEventListener('click', (ev) => { const b = ev.target.closest('.chip'); if (b) b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); }));
+  ['u-cadenas', 'u-cargas'].forEach(id => $(id).addEventListener('click', (ev) => { const b = ev.target.closest('.chip'); if (b) b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); if (id === 'u-cadenas') pintarCatsU(); }));
   const ajustarRol = () => { const g = $('u-rol').value === 'general';
     $('u-g-cadenas').classList.toggle('oculto', g); $('u-g-admin').classList.toggle('oculto', !g); if (!g) $('u-admin').checked = false; };
   $('u-rol').addEventListener('change', ajustarRol);
@@ -1006,7 +1035,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     const u = U.usuarios.find(x => x.user_id === b.dataset.id); if (!u) return;
     if (b.dataset.a === 'editar') {
       $('u-id').value = u.user_id; $('u-nombre').value = u.nombre; $('u-correo').value = u.correo; $('u-correo').disabled = true;
-      $('u-rol').value = u.rol || 'cuenta'; ajustarRol(); $('u-admin').checked = u.admin; pintarChipsU(u.cadenas, u.cargas);
+      $('u-rol').value = u.rol || 'cuenta'; ajustarRol(); $('u-admin').checked = u.admin; pintarChipsU(u.cadenas, u.cargas, u.categorias);
       $('u-titulo').textContent = 'Editar a ' + (u.nombre || u.correo); $('u-guardar').textContent = 'Guardar cambios';
       $('u-cancelar').classList.remove('oculto'); msg($('u-msg'), ''); $('u-form').scrollIntoView({ behavior: 'smooth' });
       return;
@@ -1032,7 +1061,9 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     if (rol === 'cuenta' && !cadenas.length) { msg($('u-msg'), 'Marca al menos una cadena.', true); return; }
     const cuerpo = { accion: id ? 'cambiar' : 'crear', user_id: id || undefined, correo: $('u-correo').value,
       nombre: $('u-nombre').value, rol, cadenas, admin: $('u-admin').checked,
-      cargas: [...document.querySelectorAll('#u-cargas .chip[aria-pressed=true]')].map(x => x.dataset.c) };
+      cargas: [...document.querySelectorAll('#u-cargas .chip[aria-pressed=true]')].map(x => x.dataset.c),
+      categorias: Object.fromEntries(cadenas.filter(c => catsU[c] && CATS_CADENA[c] && catsU[c].length < CATS_CADENA[c].length)
+        .map(c => [c, catsU[c]])) };
     $('u-guardar').disabled = true; msg($('u-msg'), 'Guardando…');
     try {
       await llamarUsuarios(cuerpo);
