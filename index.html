@@ -645,26 +645,49 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   // ---------- datos ----------
   // Cada fila trae lo actual y los dos comparativos: _s = mismo día de la semana, _f = misma fecha.
   const n = (v) => v == null ? null : +v;
+  // Cadenas con historia por semana o por mes: hasta qué fecha es mensual (mes) y hasta cuál semanal (semana). Esa venta
+  // viene en un solo día (el domingo de la semana o el último del mes); para comparar contra cualquier periodo se reparte
+  // parejo entre los días que resume.
+  const HISTORIA = { 'Elektra': { mes: '2024-11-30', semana: '2026-11-29' } };
+  const histDe = (P) => (P.p_cadenas || []).length === 1 ? HISTORIA[P.p_cadenas[0]] || null : null;
+  const vale = (hist, f) => !hist ? 1 : f <= hist.mes ? +f.slice(8, 10) : f <= hist.semana ? 7 : 1;  // días que resume
+  // Hasta dónde pedir para traer también la semana o el mes que cierra después del periodo
+  const hastaHist = (hist, h) => !hist ? h : h <= hist.mes ? finMes(h)
+    : h <= hist.semana ? sumarDias(h, (7 - new Date(h + 'T12:00:00Z').getUTCDay()) % 7) : h;
+  // Parte de una fila de historia que cae entre d y h
+  const parte = (hist, f, d, h) => { const v = vale(hist, f); if (v === 1) return f >= d && f <= h ? 1 : 0;
+    const ini = sumarDias(f, 1 - v), a = ini > d ? ini : d, b = f < h ? f : h; return a > b ? 0 : (diasEntre(a, b) + 1) / v; };
+
   async function ranking(campo, P, r, limite) {
-    const base = { ...P, p_campo: campo, p_desde: r.d, p_hasta: r.h, p_limite: limite };
-    const [s, f] = await Promise.all([
-      rpcV('venta_ranking', { ...base, p_desde_ant: r.sd, p_hasta_ant: r.sh }),
-      rpcV('venta_ranking', { ...base, p_desde_ant: r.fd, p_hasta_ant: r.fh }),
+    const hist = histDe(P), base = { ...P, p_campo: campo, p_desde: r.d, p_hasta: r.h, p_limite: limite };
+    // Con historia semanal o mensual, cada clave se ajusta por la parte de esas semanas o meses que cae en el periodo
+    // (la proporción del total, que se saca de la venta por día).
+    const [s, f, fs, ff] = await Promise.all([
+      rpcV('venta_ranking', { ...base, p_desde_ant: r.sd, p_hasta_ant: hastaHist(hist, r.sh) }),
+      rpcV('venta_ranking', { ...base, p_desde_ant: r.fd, p_hasta_ant: hastaHist(hist, r.fh) }),
+      hist ? factorHist(P, hist, r.sd, r.sh) : null, hist ? factorHist(P, hist, r.fd, r.fh) : null,
     ]);
     const mapa = {};
     const fila = (x) => mapa[x.clave] || (mapa[x.clave] = { clave: x.clave, piezas: n(x.piezas), pesos: n(x.pesos),
       piezas_s: 0, pesos_s: null, piezas_f: 0, pesos_f: null });
-    (s.data || []).forEach(x => { const m = fila(x); m.piezas_s = n(x.piezas_ant); m.pesos_s = n(x.pesos_ant); });
-    (f.data || []).forEach(x => { const m = fila(x); m.piezas_f = n(x.piezas_ant); m.pesos_f = n(x.pesos_ant); });
+    const por = (v, k) => v == null || !k ? v : v * k;
+    (s.data || []).forEach(x => { const m = fila(x); m.piezas_s = por(n(x.piezas_ant), fs?.piezas); m.pesos_s = por(n(x.pesos_ant), fs?.pesos); });
+    (f.data || []).forEach(x => { const m = fila(x); m.piezas_f = por(n(x.piezas_ant), ff?.piezas); m.pesos_f = por(n(x.pesos_ant), ff?.pesos); });
     return Object.values(mapa);
   }
-  // Cadenas con historia por semana o por mes: hasta qué fecha es mensual (mes) y hasta cuál semanal (semana).
-  const HISTORIA = { 'Elektra': { mes: '2024-11-30', semana: '2026-11-29' } };
+  async function factorHist(P, hist, d, h) {
+    const { data } = await rpcV('venta_diaria', { ...P, p_desde: d, p_hasta: hastaHist(hist, h) });
+    const t = { pz: 0, ps: 0, pzR: 0, psR: 0 };
+    (data || []).forEach(x => { const k = parte(hist, x.fecha, d, h); t.pz += k * x.piezas; t.pzR += +x.piezas;
+      t.ps += k * (x.pesos || 0); t.psR += +(x.pesos || 0); });
+    return { piezas: t.pzR ? t.pz / t.pzR : 1, pesos: t.psR ? t.ps / t.psR : 1 };
+  }
   async function diario(P, r) {
+    const hist = histDe(P);
     const [a, s, f] = await Promise.all([
-      rpcV('venta_diaria', { ...P, p_desde: r.d, p_hasta: r.h }),
-      rpcV('venta_diaria', { ...P, p_desde: r.sd, p_hasta: r.sh }),
-      rpcV('venta_diaria', { ...P, p_desde: r.fd, p_hasta: r.fh }),
+      rpcV('venta_diaria', { ...P, p_desde: r.d, p_hasta: hastaHist(hist, r.h) }),
+      rpcV('venta_diaria', { ...P, p_desde: r.sd, p_hasta: hastaHist(hist, r.sh) }),
+      rpcV('venta_diaria', { ...P, p_desde: r.fd, p_hasta: hastaHist(hist, r.fh) }),
     ]);
     const dias = [], idx = {};
     for (let i = 0; i < r.n; i++) {
@@ -672,23 +695,18 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
       idx[d] = idx[sumarDias(d, -364) + 's'] = idx[restarAnio(d) + 'f'] = dias.length;
       dias.push({ clave: d, piezas: 0, pesos: null, piezas_s: 0, pesos_s: null, piezas_f: 0, pesos_f: null });
     }
-    const sumar = (lista, suf, k) => (lista || []).forEach(x => { const i = idx[x.fecha + suf]; if (i == null) return; const m = dias[i];
-      m['piezas' + k] += +x.piezas; if (x.pesos != null) m['pesos' + k] = (m['pesos' + k] || 0) + +x.pesos; });
+    // Cada fila va a su día; la de historia semanal o mensual se reparte parejo entre los días que resume.
+    const sumar = (lista, suf, k) => (lista || []).forEach(x => { const v = vale(hist, x.fecha);
+      for (let j = 0; j < v; j++) { const i = idx[sumarDias(x.fecha, -j) + suf]; if (i == null) continue; const m = dias[i];
+        m['piezas' + k] += x.piezas / v; if (x.pesos != null) m['pesos' + k] = (m['pesos' + k] || 0) + x.pesos / v; } });
     sumar(a.data, '', ''); sumar(s.data, 's', '_s'); sumar(f.data, 'f', '_f');
     const tot = { piezas: 0, pesos: null, piezas_s: 0, pesos_s: null, piezas_f: 0, pesos_f: null };
     dias.forEach(x => { for (const k in tot) if (x[k] != null) tot[k] = (tot[k] || 0) + x[k]; });
     // Cobertura: de los días con venta registrada este periodo, en cuántos también hay del año pasado. Si faltan muchos,
     // el comparativo no es parejo. (Se mide contra los días con dato, no contra el calendario: las cadenas que reportan
     // por mes traen un solo día por mes y ese día sí es comparable.)
-    // En la historia por semana o por mes (p. ej. Elektra antes de que hubiera portal diario) cada fecha con venta vale
-    // por los días que resume: 7 si es semanal, los del mes si es mensual.
-    const hist = (P.p_cadenas || []).length === 1 ? HISTORIA[P.p_cadenas[0]] : null;
-    const vale = (fecha) => { if (!hist) return 1;
-      if (hist.mes && fecha <= hist.mes) return +fecha.slice(8, 10);
-      return hist.semana && fecha <= hist.semana ? 7 : 1; };
-    const conDato = dias.filter(x => x.piezas > 0).reduce((t, x) => t + vale(x.clave), 0) || dias.length;
-    const cob = (k) => { const suf = k === 's' ? 's' : 'f', lista = (k === 's' ? s : f).data || [];
-      return Math.min(1, lista.filter(x => +x.piezas > 0 && idx[x.fecha + suf] != null).reduce((t, x) => t + vale(x.fecha), 0) / conDato); };
+    const conDato = dias.filter(x => x.piezas > 0).length || dias.length;
+    const cob = (k) => Math.min(1, dias.filter(x => x['piezas_' + k] > 0).length / conDato);
     return { dias, tot, cob: { s: cob('s'), f: cob('f') } };
   }
   const params = (cadena, foco) => ({ p_cadenas: [cadena], p_tienda: foco && foco.tipo === 'tienda' ? foco.valor : null,
