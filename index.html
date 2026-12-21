@@ -1070,11 +1070,11 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     ],
   };
   const OTRO = { tipo: 'otro', titulo: 'Otro archivo', ayuda: 'Cualquier otro archivo de la cadena, por ejemplo la venta de la competencia que te pasa el comprador. Escribe en una línea qué es.', acepta: '.xlsx,.xls,.csv,.pdf' };
-  // Cuentas de Daniel Luévano (18-dic-2026): solo los archivos acordados (Sam's y Atlas); sin "Otro archivo" y, por
-  // ahora, sin sección de competencia. City Club y Suburbia sin ningún espacio para subir.
-  const SIN_OTRO = ['Suburbia', 'City Club', "Sam's Club", 'Atlas', 'Dormilón'];
-  const SIN_COMPETENCIA = SIN_OTRO;
-  const espaciosDe = (c) => (ESPACIOS[c] || []).concat(SIN_OTRO.includes(c) ? [] : [OTRO]);
+  // Cuentas de Daniel Luévano (18-dic-2026): por ahora sin sección de competencia.
+  const SIN_COMPETENCIA = ['Suburbia', 'City Club', "Sam's Club", 'Atlas', 'Dormilón'];
+  // Por ahora (21-dic-2026) no hay "Otro archivo" en ninguna cadena: solo los archivos acordados (Coppel, Sam's, Atlas,
+  // Supercolchones). Las cadenas sin archivos no muestran el botón de subir.
+  const espaciosDe = (c) => ESPACIOS[c] || [];
   const TITULO_TIPO = { diaria: 'Venta diaria', mensual: 'Reporte mensual', otro: 'Otro' };
   function pintarCargas(solo) {
     $('vista-cargas').innerHTML = (solo ? [solo] : C.cadenas).map(c => `
