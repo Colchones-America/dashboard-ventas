@@ -487,7 +487,6 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     // se cierra y se pide entrar de nuevo.
     const diaMx = (f) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date(f));
     if (sesion.user && sesion.user.last_sign_in_at && diaMx(sesion.user.last_sign_in_at) !== hoy()) {
-      msg($('msg-acceso'), 'Por seguridad, entra con tu contraseña una vez al día.');
       sb.auth.signOut(); return;
     }
     if (evento === 'SIGNED_IN' || evento === 'INITIAL_SESSION') iniciar();
