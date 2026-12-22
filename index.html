@@ -472,7 +472,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   // linea = color de "este año" en las gráficas. Logo = archivo oficial en logos/ cuando lo tengamos.
   const MARCAS = {
     'Liverpool':         { fondo: '#e10098', texto: '#ffffff', linea: '#e10098' },
-    'Palacio de Hierro': { fondo: '#111111', texto: '#ffffff', linea: '#111111', lineaOscuro: '#d9d9d9' },
+    'Palacio de Hierro': { fondo: '#fec524', texto: '#1d1d1b', linea: '#1d1d1b', lineaOscuro: '#fec524' },
     'Sears':             { fondo: '#e4002b', texto: '#ffffff', linea: '#e4002b', lineaOscuro: '#ff5a72' },
     'Coppel':            { fondo: '#0d35e2', texto: '#ffffff', linea: '#0d35e2', lineaOscuro: '#ffd200' },
     'Elektra':           { fondo: '#da291c', texto: '#ffffff', linea: '#da291c', lineaOscuro: '#ff6b5e' },
@@ -485,13 +485,13 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     'City Club':         { fondo: '#e42312', texto: '#ffffff', linea: '#e42312', lineaOscuro: '#ff7a6e' },
     "Sam's Club":        { fondo: '#0a6cff', texto: '#ffffff', linea: '#0a6cff', lineaOscuro: '#5aa5ff' },
   };
-  // Logos oficiales (de la página de cada cadena el 22-dic-2026; Sears, Coppel y Suburbia los mandó Gabriel). Los que ya vienen en blanco (o pensados para ir
+  // Logos oficiales (de la página de cada cadena el 22-dic-2026; Sears, Palacio, Coppel y Suburbia los mandó Gabriel). Los que ya vienen en blanco (o pensados para ir
   // sobre su color) van directo sobre la banda; los demás, en una placa blanca.
-  const LOGOS = { 'Liverpool': 'logos/liverpool.svg', 'Palacio de Hierro': 'logos/palacio.svg', 'Sears': 'logos/sears.png',
+  const LOGOS = { 'Liverpool': 'logos/liverpool.svg', 'Palacio de Hierro': 'logos/palacio.png', 'Sears': 'logos/sears.png',
     'Coppel': 'logos/coppel.png', 'Elektra': 'logos/elektra.svg', 'Suburbia': 'logos/suburbia.png', "Sam's Club": 'logos/sams.svg',
     'City Club': 'logos/cityclub.svg', 'Supercolchones': 'logos/supercolchones.png', 'Atlas': 'logos/atlas.png',
     'Mercado Libre': 'logos/mercadolibre.png', 'Amazon': 'logos/amazon.png', 'Home Depot': 'logos/homedepot.svg' };
-  const LOGO_DIRECTO = ['Liverpool', 'Coppel', "Sam's Club", 'Mercado Libre'];
+  const LOGO_DIRECTO = ['Liverpool', 'Palacio de Hierro', 'Coppel', "Sam's Club", 'Mercado Libre'];
   const oscuro = () => document.documentElement.dataset.theme === 'dark' ||
     (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
   const lineaMarca = (c) => { const mk = MARCAS[c]; return mk ? (oscuro() && mk.lineaOscuro) || mk.linea : null; };
