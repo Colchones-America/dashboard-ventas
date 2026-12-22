@@ -483,6 +483,13 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     if (evento === 'SIGNED_OUT' || !sesion) {
       if (errorEnlace) msg($('msg-acceso'), 'Ese enlace ya venció o ya se usó. Pide que te reenvíen la invitación, o usa "Olvidé mi contraseña".', true);
       mostrar('acceso'); return; }
+    // Contraseña al menos una vez al día (Gabriel, 22-dic-2026): si la sesión guardada es de otro día (hora de México),
+    // se cierra y se pide entrar de nuevo.
+    const diaMx = (f) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date(f));
+    if (sesion.user && sesion.user.last_sign_in_at && diaMx(sesion.user.last_sign_in_at) !== hoy()) {
+      msg($('msg-acceso'), 'Por seguridad, entra con tu contraseña una vez al día.');
+      sb.auth.signOut(); return;
+    }
     if (evento === 'SIGNED_IN' || evento === 'INITIAL_SESSION') iniciar();
   });
   function mostrar(id) { ['acceso', 'nueva-clave', 'tablero'].forEach(s => $(s).classList.toggle('oculto', s !== id)); }
@@ -643,7 +650,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
       return;
     }
     if (E.misCadenas.length === 1) { E.vista = 'detalle'; E.cadena = E.misCadenas[0]; }
-    pintarNav(); pintarControles(); recargar();
+    pintarNav(); pintarControles(); recargar(); visita();
   }
 
   // ---------- navegación y periodo ----------
@@ -660,11 +667,13 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   }
   $('nav-cadenas').addEventListener('click', (ev) => {
     const b = ev.target.closest('button'); if (!b) return;
-    if (b.dataset.c) abrirCadena(b.dataset.c); else { E.vista = 'resumen'; E.foco = null; pintarNav(); pintarCategorias(); recargar(); }
+    if (b.dataset.c) abrirCadena(b.dataset.c); else { E.vista = 'resumen'; E.foco = null; pintarNav(); pintarCategorias(); recargar(); visita(); }
     window.scrollTo({ top: 0 });
   });
   function abrirCadena(c) { E.vista = 'detalle'; E.cadena = c; E.foco = null; E.buscar = { tienda: '', modelo: '' }; pintarCategorias();
-    document.querySelectorAll('.buscar').forEach(i => { i.value = ''; }); pintarNav(); recargar(); }
+    document.querySelectorAll('.buscar').forEach(i => { i.value = ''; }); pintarNav(); recargar(); visita(); }
+  // Registro de visitas (22-dic-2026): quién abre el dashboard y qué cadena ve; la base solo anota una vez cada 30 min.
+  const visita = () => { sb.rpc('registrar_visita', { p_cadena: E.vista === 'detalle' ? E.cadena : 'Resumen' }).then(() => {}, () => {}); };
   $('f-cats').addEventListener('click', (ev) => {
     const b = ev.target.closest('button'); if (!b) return;
     if (b.dataset.l) {  // filtro de Liverpool: prende o apaga todo lo que hay debajo de ese botón (siempre queda algo)
@@ -1161,12 +1170,18 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     $('u-lista').innerHTML = '<p class="tenue">Cargando…</p>';
     try { Object.assign(U, await llamarUsuarios({ accion: 'listar' })); }
     catch (e) { $('u-lista').innerHTML = `<p class="delta-down">${esc(e.message)}</p>`; return; }
+    const { data: vis } = await sb.rpc('resumen_visitas');
+    const visDe = Object.fromEntries((vis || []).map(v => [v.user_id, v]));
+    const fechaHora = (f) => new Date(f).toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Mexico_City' });
+    const visitaTxt = (u) => { const v = visDe[u.user_id]; if (u.pendiente) return '';
+      return v ? ` · última visita ${fechaHora(v.ultima)} · ${v.visitas_7d} en 7 días${v.cadenas_7d ? ' (' + esc(v.cadenas_7d) + ')' : ''}`
+        : ' · sin visitas registradas desde el 22 dic'; };
     pintarChipsU([]);
     const lista = (cs) => !cs || !cs.length ? 'Ninguna' : cs.length >= U.cadenas.length ? 'Todas' : cs.join(', ');
     const fechaCorta = (f) => new Date(f).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' });
     $('u-lista').innerHTML = U.usuarios.map(u => `<div class="u-fila">
       <div class="u-quien"><b>${esc(u.nombre || '—')}</b>${u.admin ? '<span class="etiqueta">Admin</span>' : ''}<div class="tenue">${esc(u.correo)}</div>
-        <span class="u-estado ${u.pendiente ? 'pend' : ''}">${u.pendiente ? 'Invitación enviada · aún no entra' : 'Activo · entró ' + fechaCorta(u.ultimo_acceso)}</span></div>
+        <span class="u-estado ${u.pendiente ? 'pend' : ''}">${u.pendiente ? 'Invitación enviada · aún no entra' : 'Activo · contraseña ' + fechaCorta(u.ultimo_acceso) + visitaTxt(u)}</span></div>
       <div class="u-acceso">Ve: <b>${u.rol === 'general' ? 'Todas las cadenas' : esc(lista((u.cadenas || []).map(c =>
           u.categorias && u.categorias[c] ? `${c} (solo ${u.categorias[c].filter(k => (CATS_CADENA[c] || []).includes(k)).map(k => catTexto(c, k)).join(', ')})` : c)))}</b>
         <div class="tenue">Sube archivos: ${esc(lista(u.cargas))}</div></div>
