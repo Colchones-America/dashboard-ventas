@@ -123,7 +123,8 @@ main { max-width: 1180px; margin: 0 auto; padding: 28px max(5vw, 16px, env(safe-
 .d-banda h1 { font-size: 40px; font-weight: 700; line-height: 1.1; }
 .d-banda #d-actualizada { opacity: .9; margin-top: 6px; font-size: 16px; }
 .d-subir { margin-left: auto; background: var(--marca-ink, var(--surface)); color: var(--marca, var(--ink)); border: 0; border-radius: 999px; padding: 12px 22px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
-.d-banda img { height: 56px; width: auto; max-width: 180px; object-fit: contain; background: #fff; border-radius: 12px; padding: 8px 12px; }
+.d-banda img { height: 56px; width: auto; max-width: 200px; object-fit: contain; background: #fff; border-radius: 12px; padding: 8px 12px; }
+.d-banda img.directo { background: none; padding: 0; height: 44px; }
 .bloque { background: var(--surface); border-radius: 22px; padding: 32px 36px; margin-bottom: 40px; box-shadow: 0 1px 2px rgba(0,0,0,.03), 0 6px 24px rgba(0,0,0,.04); }
 .bloque h2 { font-size: 22px; font-weight: 700; margin-bottom: 22px; }
 .b-cabeza { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 22px; }
@@ -478,7 +479,13 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     'City Club':         { fondo: '#c8102e', texto: '#ffffff', linea: '#c8102e', lineaOscuro: '#f2737f' },
     "Sam's Club":        { fondo: '#0060a9', texto: '#ffffff', linea: '#0060a9', lineaOscuro: '#5aa5e6' },
   };
-  const LOGOS = {};  // p. ej. { 'Coppel': 'logos/coppel.svg' }
+  // Logos oficiales (bajados de la página de cada cadena el 22-dic-2026). Los que ya vienen en blanco (o pensados para ir
+  // sobre su color) van directo sobre la banda; los demás, en una placa blanca.
+  const LOGOS = { 'Liverpool': 'logos/liverpool.svg', 'Palacio de Hierro': 'logos/palacio.svg', 'Sears': 'logos/sears.svg',
+    'Coppel': 'logos/coppel.png', 'Elektra': 'logos/elektra.svg', 'Suburbia': 'logos/suburbia.svg', "Sam's Club": 'logos/sams.svg',
+    'City Club': 'logos/cityclub.svg', 'Supercolchones': 'logos/supercolchones.png', 'Atlas': 'logos/atlas.png',
+    'Mercado Libre': 'logos/mercadolibre.png', 'Amazon': 'logos/amazon.png', 'Home Depot': 'logos/homedepot.svg' };
+  const LOGO_DIRECTO = ['Liverpool', 'Sears', 'Coppel', "Sam's Club", 'Mercado Libre'];
   const oscuro = () => document.documentElement.dataset.theme === 'dark' ||
     (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
   const lineaMarca = (c) => { const mk = MARCAS[c]; return mk ? (oscuro() && mk.lineaOscuro) || mk.linea : null; };
@@ -860,7 +867,8 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     const d = E.det, mk = MARCAS[d.c], st = $('detalle').style;
     st.setProperty('--marca', mk ? mk.fondo : ''); st.setProperty('--marca-ink', mk ? mk.texto : '');
     st.setProperty('--marca-linea', lineaMarca(d.c) || '');
-    $('d-logo').classList.toggle('oculto', !LOGOS[d.c]); if (LOGOS[d.c]) { $('d-logo').src = LOGOS[d.c]; $('d-logo').alt = d.c; }
+    $('d-logo').classList.toggle('oculto', !LOGOS[d.c]); $('d-logo').classList.toggle('directo', LOGO_DIRECTO.includes(d.c));
+    if (LOGOS[d.c]) { $('d-logo').src = LOGOS[d.c]; $('d-logo').alt = d.c; }
     $('d-nombre').textContent = d.c;
     $('d-subir').classList.toggle('oculto', !C.cadenas.includes(d.c));
     $('d-actualizada').textContent = textoActualizada(d.c) + (atrasada(d.c) ? ' · atrasada' : '');
