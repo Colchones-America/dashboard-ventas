@@ -1330,10 +1330,13 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
       if (desc && !desc.value.trim()) { msg(m, 'Escribe en una línea qué es el archivo.', true); return; }
       ev.target.disabled = true; msg(m, 'Subiendo…');
       try {
-        const b64 = await new Promise((ok, mal) => { const r = new FileReader();
-          r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = () => mal(new Error('No se pudo leer el archivo')); r.readAsDataURL(f); });
-        await llamarCargas({ accion: 'subir', cadena: p.dataset.cadena, tipo: e.dataset.tipo, nombre: f.name, contenido_b64: b64,
-                             descripcion: desc ? desc.value.trim() : undefined });
+        // El archivo va directo al almacenamiento con una liga firmada (aguanta archivos grandes, hasta 50 MB).
+        if (f.size > 50 * 1024 * 1024) throw new Error('El archivo pesa demasiado (máximo 50 MB).');
+        const datos = { cadena: p.dataset.cadena, tipo: e.dataset.tipo, nombre: f.name, descripcion: desc ? desc.value.trim() : undefined };
+        const { ruta, token } = await llamarCargas({ accion: 'preparar', ...datos });
+        const { error: eSub } = await sb.storage.from('cargas').uploadToSignedUrl(ruta, token, f);
+        if (eSub) throw new Error('No se pudo subir el archivo: ' + eSub.message);
+        await llamarCargas({ accion: 'confirmar', ruta, ...datos });
         msg(m, 'Listo. Quedó en la fila y se procesa en menos de una hora.'); elegir(null); input.value = ''; if (desc) desc.value = '';
         listarCargas(p);
       } catch (err) { msg(m, err.message, true); }
