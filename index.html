@@ -207,6 +207,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
 .u-cats { margin-top: 10px; display: grid; gap: 6px; }
 .u-cats .u-cat { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .u-cats .u-cat > span { min-width: 140px; color: var(--muted); font-size: 14px; }
+.u-cats .u-cat > span.u-grupo { min-width: 0; margin-left: 10px; color: var(--ink-2); font-weight: 600; }
 .u-form label.check { display: flex; gap: 8px; align-items: center; color: var(--ink); margin-top: 14px; }
 .u-botones { display: flex; gap: 18px; align-items: center; margin-top: 18px; }
 .u-tabla th, .u-tabla td { text-align: left; cursor: default; }
@@ -541,8 +542,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   ] };
   const catDeLinea = (l) => l === 'Marketplace · Blancos' ? 'Marketplace Blancos' : l.startsWith('Blancos') ? 'Blancos'
     : l.startsWith('Marketplace') ? 'Marketplace' : 'Colchones';
-  const hojaPermitida = (c, l) => { const p = permitidas[c]; if (!p) return true; const k = catDeLinea(l);
-    return p.includes(k) || (k === 'Marketplace Blancos' && (p.includes('Blancos') || p.includes('Marketplace'))); };
+  const hojaPermitida = (c, l) => { const p = permitidas[c]; return !p || p.includes(catDeLinea(l)); };
   const arbolActivo = () => E.vista === 'detalle' && ARBOL_FILTRO[E.cadena] ? ARBOL_FILTRO[E.cadena] : null;
   const hojasVisibles = () => { const a = arbolActivo(); if (!a) return [];
     return a.flatMap(r => r.fam.flatMap(f => f.hojas.map(h => h[1]))).filter(l => hojaPermitida(E.cadena, l)); };
@@ -1164,7 +1164,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
       <div class="u-quien"><b>${esc(u.nombre || '—')}</b>${u.admin ? '<span class="etiqueta">Admin</span>' : ''}<div class="tenue">${esc(u.correo)}</div>
         <span class="u-estado ${u.pendiente ? 'pend' : ''}">${u.pendiente ? 'Invitación enviada · aún no entra' : 'Activo · entró ' + fechaCorta(u.ultimo_acceso)}</span></div>
       <div class="u-acceso">Ve: <b>${u.rol === 'general' ? 'Todas las cadenas' : esc(lista((u.cadenas || []).map(c =>
-          u.categorias && u.categorias[c] ? `${c} (solo ${u.categorias[c].map(k => CAT_NOMBRE[k].toLowerCase()).join(' y ')})` : c)))}</b>
+          u.categorias && u.categorias[c] ? `${c} (solo ${u.categorias[c].filter(k => (CATS_CADENA[c] || []).includes(k)).map(k => catTexto(c, k)).join(', ')})` : c)))}</b>
         <div class="tenue">Sube archivos: ${esc(lista(u.cargas))}</div></div>
       <div class="u-acc"><button class="btn-link" data-a="editar" data-id="${u.user_id}">Editar</button>
         <button class="btn-link" data-a="reenviar" data-id="${u.user_id}">${u.pendiente ? 'Reenviar invitación' : 'Cambiar contraseña'}</button>
@@ -1173,17 +1173,27 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
       || '<p class="tenue">Todavía no hay usuarios.</p>';
   }
   // Categorías de venta de cada cadena. Un usuario de cuenta puede ver todas o solo algunas de cada cadena.
+  // Liverpool (22-dic-2026) va como su filtro: Mercaderías (Colchones / Blancos) y Marketplace (Colchones / Blancos).
+  // Por dentro: 'Colchones' y 'Blancos' son de mercaderías; 'Marketplace' son los colchones de marketplace y
+  // 'Marketplace Blancos' los blancos de marketplace.
   const CATS = ['Colchones', 'Marketplace', 'Blancos'];
-  const CATS_CADENA = { 'Liverpool': CATS, 'Palacio de Hierro': CATS, 'Sears': CATS, 'Coppel': ['Colchones', 'Blancos'] };
-  const CAT_NOMBRE = { Colchones: 'Colchones', Marketplace: 'Marketplace', Blancos: 'Blancos' };
+  const CATS_CADENA = { 'Liverpool': ['Colchones', 'Blancos', 'Marketplace', 'Marketplace Blancos'], 'Palacio de Hierro': CATS,
+                        'Sears': CATS, 'Coppel': ['Colchones', 'Blancos'] };
+  const CAT_GRUPOS = { 'Liverpool': [['Mercaderías', [['Colchones', 'Colchones'], ['Blancos', 'Blancos']]],
+                                     ['Marketplace', [['Marketplace', 'Colchones'], ['Marketplace Blancos', 'Blancos']]]] };
+  const CAT_NOMBRE = { Colchones: 'Colchones', Marketplace: 'Marketplace', Blancos: 'Blancos', 'Marketplace Blancos': 'Blancos de marketplace' };
+  const catTexto = (c, k) => c === 'Liverpool' ? ({ Colchones: 'colchones de mercaderías', Blancos: 'blancos de mercaderías',
+    Marketplace: 'colchones de marketplace', 'Marketplace Blancos': 'blancos de marketplace' })[k] : (CAT_NOMBRE[k] || k).toLowerCase();
   let catsU = {};  // cadena -> categorías marcadas (sin entrada = todas)
   function pintarCatsU() {
     const marcadas = [...document.querySelectorAll('#u-cadenas .chip[aria-pressed=true]')].map(x => x.dataset.c)
       .filter(c => (CATS_CADENA[c] || []).length > 1);
     $('u-cats').innerHTML = marcadas.length ? '<label>Qué ve de cada cadena</label>' + marcadas.map(c => {
       const sel = catsU[c] || CATS_CADENA[c];
-      return `<div class="u-cat"><span>${esc(c)}</span>${CATS_CADENA[c].map(k =>
-        `<button type="button" class="chip" data-c="${esc(c)}" data-k="${k}" aria-pressed="${sel.includes(k)}">${CAT_NOMBRE[k]}</button>`).join('')}</div>`;
+      const chip = (k, txt) => `<button type="button" class="chip" data-c="${esc(c)}" data-k="${k}" aria-pressed="${sel.includes(k)}">${txt}</button>`;
+      if (CAT_GRUPOS[c]) return `<div class="u-cat"><span>${esc(c)}</span>${CAT_GRUPOS[c].map(([g, ks]) =>
+        `<span class="u-grupo">${g}:</span>${ks.map(([k, txt]) => chip(k, txt)).join('')}`).join('')}</div>`;
+      return `<div class="u-cat"><span>${esc(c)}</span>${CATS_CADENA[c].map(k => chip(k, CAT_NOMBRE[k])).join('')}</div>`;
     }).join('') : '';
   }
   $('u-cats').addEventListener('click', (ev) => {
