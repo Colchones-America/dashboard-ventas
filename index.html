@@ -491,7 +491,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     'Coppel': 'logos/coppel.png', 'Elektra': 'logos/elektra.svg', 'Suburbia': 'logos/suburbia.svg', "Sam's Club": 'logos/sams.svg',
     'City Club': 'logos/cityclub.svg', 'Supercolchones': 'logos/supercolchones.png', 'Atlas': 'logos/atlas.png',
     'Mercado Libre': 'logos/mercadolibre.png', 'Amazon': 'logos/amazon.png', 'Home Depot': 'logos/homedepot.svg' };
-  const LOGO_DIRECTO = ['Liverpool', 'Sears', 'Coppel', "Sam's Club", 'Mercado Libre'];
+  const LOGO_DIRECTO = ['Liverpool', 'Sears', 'Coppel', 'Suburbia', "Sam's Club", 'Mercado Libre'];
   const oscuro = () => document.documentElement.dataset.theme === 'dark' ||
     (document.documentElement.dataset.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
   const lineaMarca = (c) => { const mk = MARCAS[c]; return mk ? (oscuro() && mk.lineaOscuro) || mk.linea : null; };
