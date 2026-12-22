@@ -130,6 +130,9 @@ main { max-width: 1180px; margin: 0 auto; padding: 28px max(5vw, 16px, env(safe-
 .d-banda #d-actualizada { opacity: .9; margin-top: 6px; font-size: 16px; }
 .d-subir { margin-left: auto; background: var(--marca-ink, var(--surface)); color: var(--marca, var(--ink)); border: 0; border-radius: 999px; padding: 12px 22px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .d-banda img { height: 56px; width: auto; max-width: 200px; object-fit: contain; background: #fff; border-radius: 12px; padding: 8px 12px; }
+#t-linea tr.nivel-0 td:first-child { font-weight: 700; }
+#t-linea tr.nivel-1 td:first-child { padding-left: 28px; font-weight: 600; }
+#t-linea tr.nivel-2 td:first-child { padding-left: 52px; color: var(--ink-2); }
 .d-banda img.directo { background: none; padding: 0; height: 44px; }
 .bloque { background: var(--surface); border-radius: 22px; padding: 32px 36px; margin-bottom: 40px; box-shadow: 0 1px 2px rgba(0,0,0,.03), 0 6px 24px rgba(0,0,0,.04); }
 .bloque h2 { font-size: 22px; font-weight: 700; margin-bottom: 22px; }
@@ -509,8 +512,9 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   const categVisibles = () => { const cs = E.vista === 'detalle' ? [E.cadena] : E.misCadenas;
     return CATEG.filter(k => cs.some(c => categDe(c).includes(k))); };
   let categSel = new Set(CATEG);
+  // Los blancos de marketplace salen con Blancos y también con Marketplace.
   const pCategorias = () => { const v = categVisibles(); const s = v.filter(k => categSel.has(k));
-    return s.length === v.length ? null : s; };
+    return s.length === v.length ? null : (s.includes('Blancos') || s.includes('Marketplace') ? [...s, 'Marketplace Blancos'] : s); };
   const rpcV = (fn, args) => sb.rpc(fn, { ...args, p_categorias: pCategorias() });
   function pintarCategorias() {
     const v = categVisibles();
@@ -1011,10 +1015,42 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
       + (filas.length > max ? ` · se muestran ${max}, usa el buscador para los demás` : '')
       + ' · da clic en uno para ver solo su venta, o en un encabezado para ordenar.';
   }
+  // Liverpool (22-dic-2026): Mercaderías → Blancos / Colchones → Físico / Virtual, y Marketplace → Blancos / Colchones,
+  // con subtotales. Las líneas vienen como "Blancos · Físico", "Marketplace · Colchones", etc.
+  const ARBOL_LINEAS = { 'Liverpool': [
+    ['Mercaderías', [['Blancos', ['Blancos · Físico', 'Blancos · Virtual']],
+                     ['Colchones, box y juegos', ['Colchones · Físico', 'Colchones · Virtual']]]],
+    ['Marketplace', [['Blancos', ['Marketplace · Blancos']], ['Colchones, box y juegos', ['Marketplace · Colchones']]]],
+  ] };
+  function sumaLineas(filas) {
+    const t = {};
+    filas.forEach(x => { for (const k in x) if (k !== 'clave' && k !== 'cadena' && x[k] != null) t[k] = (t[k] || 0) + +x[k]; });
+    return t;
+  }
   function tablaLineas(d) {
-    const pesos = tienePesos(d.c);
-    $('t-linea').innerHTML = encabezado('Línea', pesos, null, etiquetaActual())
-      + `<tbody>${d.linea.slice().sort((a, b) => b.piezas - a.piezas).map(x => `<tr><td>${esc(x.clave)}</td>${celdas(x, pesos, false, false)}</tr>`).join('')}</tbody>`;
+    const pesos = tienePesos(d.c), arbol = ARBOL_LINEAS[d.c];
+    let cuerpo;
+    if (arbol) {
+      const por = Object.fromEntries(d.linea.map(x => [x.clave, x])), usadas = new Set(), filas = [];
+      const fila = (nombre, x, nivel) => `<tr class="nivel-${nivel}"><td>${esc(nombre)}</td>${celdas(x, pesos, nivel === 0, false)}</tr>`;
+      arbol.forEach(([grupo, familias]) => {
+        const hojas = familias.flatMap(([, ls]) => ls).filter(l => por[l]);
+        if (!hojas.length) return;
+        hojas.forEach(l => usadas.add(l));
+        filas.push(fila(grupo, sumaLineas(hojas.map(l => por[l])), 0));
+        familias.forEach(([fam, ls]) => {
+          const h = ls.filter(l => por[l]);
+          if (!h.length) return;
+          filas.push(fila(fam, sumaLineas(h.map(l => por[l])), 1));
+          if (ls.length > 1) h.forEach(l => filas.push(fila(l.split(' · ')[1], por[l], 2)));
+        });
+      });
+      d.linea.filter(x => !usadas.has(x.clave)).forEach(x => filas.push(fila(x.clave, x, 0)));
+      cuerpo = filas.join('');
+    } else {
+      cuerpo = d.linea.slice().sort((a, b) => b.piezas - a.piezas).map(x => `<tr><td>${esc(x.clave)}</td>${celdas(x, pesos, false, false)}</tr>`).join('');
+    }
+    $('t-linea').innerHTML = encabezado('Línea', pesos, null, etiquetaActual()) + `<tbody>${cuerpo}</tbody>`;
   }
   ['tienda', 'modelo'].forEach(tipo => {
     $('t-' + tipo).addEventListener('click', (ev) => {
