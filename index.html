@@ -85,14 +85,22 @@ main { max-width: 1180px; margin: 0 auto; padding: 28px max(5vw, 16px, env(safe-
 .segmentos { display: inline-flex; background: var(--page); border-radius: 12px; padding: 4px; }
 .segmentos button { white-space: nowrap; border: 0; background: none; padding: 8px 16px; border-radius: 9px; cursor: pointer; color: var(--ink-2); font-weight: 500; }
 .segmentos button[aria-pressed=true] { background: var(--ink); color: var(--surface); }
-#f-cats.arbol { display: flex; flex-wrap: wrap; gap: 8px; }
-#f-cats.arbol .rama { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; background: var(--page); border-radius: 12px; padding: 4px; }
-#f-cats.arbol .familia { display: inline-flex; align-items: center; gap: 2px; margin-left: 6px; padding-left: 8px; border-left: 1px solid var(--line); }
-#f-cats.arbol button { white-space: nowrap; border: 0; background: none; padding: 8px 14px; border-radius: 9px; cursor: pointer; color: var(--ink-2); font-weight: 500; }
+#f-cats.arbol { display: flex; flex-wrap: wrap; gap: 10px; }
+#f-cats.arbol .rama { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; background: var(--page); border-radius: 14px; padding: 6px; }
+#f-cats.arbol .familia { display: inline-flex; align-items: center; gap: 4px; margin-left: 4px; padding-left: 10px; border-left: 1px solid var(--line); }
+#f-cats.arbol button { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; cursor: pointer; font-weight: 600;
+  font-size: 15px; padding: 7px 14px 7px 10px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--surface);
+  color: var(--ink-2); transition: background .15s, color .15s, border-color .15s; }
+#f-cats.arbol button::before { content: ''; flex: none; width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid currentColor;
+  box-sizing: border-box; opacity: .55; display: grid; place-items: center; font-size: 11px; line-height: 1; font-weight: 800; }
+#f-cats.arbol button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+#f-cats.arbol button[aria-pressed=true]::before { content: '✓'; background: var(--surface); color: var(--ink); border-color: var(--surface); opacity: 1; }
+#f-cats.arbol button[aria-pressed=mixed] { border-color: var(--ink); color: var(--ink); }
+#f-cats.arbol button[aria-pressed=mixed]::before { content: '–'; background: var(--ink); color: var(--surface); border-color: var(--ink); opacity: 1; }
+#f-cats.arbol button:hover { border-color: var(--ink); }
 #f-cats.arbol button.b-grupo { font-weight: 700; }
-#f-cats.arbol button.b-hoja { padding: 6px 10px; font-size: 14px; }
-#f-cats.arbol button[aria-pressed=true] { background: var(--ink); color: var(--surface); }
-#f-cats.arbol button[aria-pressed=mixed] { box-shadow: inset 0 0 0 2px var(--ink); color: var(--ink); }
+#f-cats.arbol button.b-hoja { font-size: 14px; padding: 5px 12px 5px 8px; font-weight: 500; }
+#f-cats.arbol button.b-hoja::before { width: 14px; height: 14px; font-size: 10px; }
 .segmentos.chico button { padding: 6px 12px; font-size: 15px; }
 .p-nav { display: inline-flex; align-items: center; gap: 4px; }
 .p-nav button { border: 0; background: var(--page); width: 40px; height: 40px; border-radius: 10px; cursor: pointer; font-size: 18px; color: var(--ink); display: grid; place-items: center; }
@@ -514,7 +522,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   const CATEG = ['Colchones', 'Marketplace', 'Blancos'];
   const CATEG_CADENA = { 'Liverpool': CATEG, 'Palacio de Hierro': CATEG, 'Sears': CATEG, 'Coppel': ['Colchones', 'Blancos'],
                          'Mercado Libre': ['Marketplace'], 'Amazon': ['Marketplace'], 'Home Depot': ['Marketplace'] };
-  const CATEG_TXT = { Colchones: 'Colchones, box y juegos', Marketplace: 'Marketplace', Blancos: 'Blancos' };
+  const CATEG_TXT = { Colchones: 'Colchones', Marketplace: 'Marketplace', Blancos: 'Blancos' };
   const permitidas = {};  // cadena -> categorías que puede ver este usuario (sin entrada = todas)
   const categDe = (c) => (CATEG_CADENA[c] || ['Colchones']).filter(k => !permitidas[c] || permitidas[c].includes(k));
   const categVisibles = () => { const cs = E.vista === 'detalle' ? [E.cadena] : E.misCadenas;
@@ -527,9 +535,9 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   // Marketplace (Blancos / Colchones). Cada hoja es una línea de ventas; se filtra con p_lineas.
   const ARBOL_FILTRO = { 'Liverpool': [
     { g: 'Mercaderías', fam: [{ f: 'Blancos', hojas: [['Físico', 'Blancos · Físico'], ['Virtual', 'Blancos · Virtual']] },
-                              { f: 'Colchones, box y juegos', hojas: [['Físico', 'Colchones · Físico'], ['Virtual', 'Colchones · Virtual']] }] },
+                              { f: 'Colchones', hojas: [['Físico', 'Colchones · Físico'], ['Virtual', 'Colchones · Virtual']] }] },
     { g: 'Marketplace', fam: [{ f: 'Blancos', hojas: [['', 'Marketplace · Blancos']] },
-                              { f: 'Colchones, box y juegos', hojas: [['', 'Marketplace · Colchones']] }] },
+                              { f: 'Colchones', hojas: [['', 'Marketplace · Colchones']] }] },
   ] };
   const catDeLinea = (l) => l === 'Marketplace · Blancos' ? 'Marketplace Blancos' : l.startsWith('Blancos') ? 'Blancos'
     : l.startsWith('Marketplace') ? 'Marketplace' : 'Colchones';
@@ -1069,8 +1077,8 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   // con subtotales. Las líneas vienen como "Blancos · Físico", "Marketplace · Colchones", etc.
   const ARBOL_LINEAS = { 'Liverpool': [
     ['Mercaderías', [['Blancos', ['Blancos · Físico', 'Blancos · Virtual']],
-                     ['Colchones, box y juegos', ['Colchones · Físico', 'Colchones · Virtual']]]],
-    ['Marketplace', [['Blancos', ['Marketplace · Blancos']], ['Colchones, box y juegos', ['Marketplace · Colchones']]]],
+                     ['Colchones', ['Colchones · Físico', 'Colchones · Virtual']]]],
+    ['Marketplace', [['Blancos', ['Marketplace · Blancos']], ['Colchones', ['Marketplace · Colchones']]]],
   ] };
   function sumaLineas(filas) {
     const t = {};
@@ -1167,7 +1175,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   // Categorías de venta de cada cadena. Un usuario de cuenta puede ver todas o solo algunas de cada cadena.
   const CATS = ['Colchones', 'Marketplace', 'Blancos'];
   const CATS_CADENA = { 'Liverpool': CATS, 'Palacio de Hierro': CATS, 'Sears': CATS, 'Coppel': ['Colchones', 'Blancos'] };
-  const CAT_NOMBRE = { Colchones: 'Colchones, box y juegos', Marketplace: 'Marketplace', Blancos: 'Blancos' };
+  const CAT_NOMBRE = { Colchones: 'Colchones', Marketplace: 'Marketplace', Blancos: 'Blancos' };
   let catsU = {};  // cadena -> categorías marcadas (sin entrada = todas)
   function pintarCatsU() {
     const marcadas = [...document.querySelectorAll('#u-cadenas .chip[aria-pressed=true]')].map(x => x.dataset.c)
