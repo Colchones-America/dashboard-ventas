@@ -541,7 +541,9 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
                               { f: 'Colchones', hojas: [['Físico', 'Colchones · Físico'], ['Virtual', 'Colchones · Virtual']] }] },
     { g: 'Marketplace', fam: [{ f: 'Blancos', hojas: [['', 'Marketplace · Blancos']] },
                               { f: 'Colchones', hojas: [['', 'Marketplace · Colchones']] }] },
-  ] };
+  ],
+    // Mercado Libre (22-dic-2026): 1P (Mercado Libre le compra a América) y 3P (tienda propia en Mercado Libre).
+    'Mercado Libre': [{ g: 'Todo', fam: [{ f: '1P', hojas: [['', 'Marketplace · 1P']] }, { f: '3P', hojas: [['', 'Marketplace · 3P']] }] }] };
   const catDeLinea = (l) => l === 'Marketplace · Blancos' ? 'Marketplace Blancos' : l.startsWith('Blancos') ? 'Blancos'
     : l.startsWith('Marketplace') ? 'Marketplace' : 'Colchones';
   const hojaPermitida = (c, l) => { const p = permitidas[c]; return !p || p.includes(catDeLinea(l)); };
