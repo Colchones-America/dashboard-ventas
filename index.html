@@ -530,8 +530,10 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     return CATEG.filter(k => cs.some(c => categDe(c).includes(k))); };
   let categSel = new Set(CATEG);
   // Los blancos de marketplace salen con Blancos y también con Marketplace.
+  // Si en esta vista no queda ninguna categoría elegida (p. ej. se quitó Marketplace en Palacio y luego se abre Mercado
+  // Libre, que solo tiene Marketplace y no muestra el filtro), se ve todo: nunca una cadena en ceros por un filtro oculto.
   const pCategorias = () => { const v = categVisibles(); const s = v.filter(k => categSel.has(k));
-    return s.length === v.length ? null : (s.includes('Blancos') || s.includes('Marketplace') ? [...s, 'Marketplace Blancos'] : s); };
+    return !s.length || s.length === v.length ? null : (s.includes('Blancos') || s.includes('Marketplace') ? [...s, 'Marketplace Blancos'] : s); };
   // Liverpool (22-dic-2026): en su vista el filtro es por Mercaderías (Blancos / Colchones, cada una Físico / Virtual) y
   // Marketplace (Blancos / Colchones). Cada hoja es una línea de ventas; se filtra con p_lineas.
   const ARBOL_FILTRO = { 'Liverpool': [
