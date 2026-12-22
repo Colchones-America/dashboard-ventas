@@ -72,6 +72,12 @@ main { max-width: 1180px; margin: 0 auto; padding: 28px max(5vw, 16px, env(safe-
   color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line); display: inline-flex; align-items: center; gap: 8px; }
 .cadenas-nav button .punto { width: 10px; height: 10px; border-radius: 50%; }
 .cadenas-nav button[aria-current=true] { background: var(--ink); color: var(--surface); box-shadow: none; }
+.cadenas-nav button.con-logo { padding: 8px 16px; min-height: 44px; }
+.cadenas-nav button.con-logo img { height: 24px; width: auto; max-width: 120px; object-fit: contain; display: block; }
+.cadenas-nav button.con-logo[aria-current=true] { background: var(--surface); box-shadow: 0 0 0 3px var(--ink); }
+.cadenas-nav button.con-logo.directo[aria-current=true] { box-shadow: 0 0 0 3px var(--ink); }
+.cadenas-nav { padding: 4px 4px 8px; }
+.solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Periodo */
 .periodo-caja { background: var(--surface); border-radius: 18px; padding: 20px 24px; margin-bottom: 40px; box-shadow: inset 0 0 0 1px var(--line); }
@@ -467,17 +473,17 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   const MARCAS = {
     'Liverpool':         { fondo: '#e10098', texto: '#ffffff', linea: '#e10098' },
     'Palacio de Hierro': { fondo: '#111111', texto: '#ffffff', linea: '#111111', lineaOscuro: '#d9d9d9' },
-    'Sears':             { fondo: '#0a4c9a', texto: '#ffffff', linea: '#0a4c9a', lineaOscuro: '#4f8fe0' },
-    'Coppel':            { fondo: '#ffd200', texto: '#0f3f8f', linea: '#1b4fa0', lineaOscuro: '#ffd200' },
-    'Elektra':           { fondo: '#e30613', texto: '#ffffff', linea: '#e30613' },
-    'Suburbia':          { fondo: '#6d2077', texto: '#ffffff', linea: '#6d2077', lineaOscuro: '#c77fd1' },
-    'Atlas':             { fondo: '#1f4e79', texto: '#ffffff', linea: '#1f4e79', lineaOscuro: '#7fb2e5' },
+    'Sears':             { fondo: '#e4002b', texto: '#ffffff', linea: '#e4002b', lineaOscuro: '#ff5a72' },
+    'Coppel':            { fondo: '#05297a', texto: '#ffffff', linea: '#05297a', lineaOscuro: '#ffd200' },
+    'Elektra':           { fondo: '#da291c', texto: '#ffffff', linea: '#da291c', lineaOscuro: '#ff6b5e' },
+    'Suburbia':          { fondo: '#552166', texto: '#ffffff', linea: '#552166', lineaOscuro: '#c77fd1' },
+    'Atlas':             { fondo: '#d0000f', texto: '#ffffff', linea: '#d0000f', lineaOscuro: '#ff5a62' },
     'Mercado Libre':     { fondo: '#ffe600', texto: '#2d3277', linea: '#c9b400', lineaOscuro: '#ffe600' },
     'Amazon':            { fondo: '#232f3e', texto: '#ffffff', linea: '#ff9900', lineaOscuro: '#ff9900' },
     'Home Depot':        { fondo: '#f96302', texto: '#ffffff', linea: '#f96302', lineaOscuro: '#ff9a55' },
-    'Supercolchones':    { fondo: '#003b71', texto: '#ffffff', linea: '#003b71', lineaOscuro: '#6fa8dc' },
-    'City Club':         { fondo: '#c8102e', texto: '#ffffff', linea: '#c8102e', lineaOscuro: '#f2737f' },
-    "Sam's Club":        { fondo: '#0060a9', texto: '#ffffff', linea: '#0060a9', lineaOscuro: '#5aa5e6' },
+    'Supercolchones':    { fondo: '#d31829', texto: '#ffffff', linea: '#d31829', lineaOscuro: '#ff6170' },
+    'City Club':         { fondo: '#e42312', texto: '#ffffff', linea: '#e42312', lineaOscuro: '#ff7a6e' },
+    "Sam's Club":        { fondo: '#0a6cff', texto: '#ffffff', linea: '#0a6cff', lineaOscuro: '#5aa5ff' },
   };
   // Logos oficiales (bajados de la página de cada cadena el 22-dic-2026). Los que ya vienen en blanco (o pensados para ir
   // sobre su color) van directo sobre la banda; los demás, en una placa blanca.
@@ -584,7 +590,14 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
   // ---------- navegación y periodo ----------
   function pintarNav() {
     const pestanas = (E.misCadenas.length > 1 ? [['', 'Resumen']] : []).concat(E.misCadenas.map(c => [c, c]));
-    $('nav-cadenas').innerHTML = pestanas.map(([c, t]) => `<button data-c="${esc(c)}" aria-current="${E.vista === 'resumen' ? !c : c === E.cadena}">${c && MARCAS[c] ? `<span class="punto" style="background:${MARCAS[c].fondo}"></span>` : ''}${esc(t)}</button>`).join('');
+    // Cada pestaña lleva el logo de la cadena en lugar del nombre; los logos blancos van sobre el color de la cadena.
+    $('nav-cadenas').innerHTML = pestanas.map(([c, t]) => {
+      const actual = E.vista === 'resumen' ? !c : c === E.cadena;
+      if (!c || !LOGOS[c]) return `<button data-c="${esc(c)}" aria-current="${actual}">${c && MARCAS[c] ? `<span class="punto" style="background:${MARCAS[c].fondo}"></span>` : ''}${esc(t)}</button>`;
+      const directo = LOGO_DIRECTO.includes(c);
+      return `<button data-c="${esc(c)}" aria-current="${actual}" class="con-logo${directo ? ' directo' : ''}" title="${esc(t)}"`
+        + `${directo && MARCAS[c] ? ` style="background:${MARCAS[c].fondo}"` : ''}><img src="${LOGOS[c]}" alt="${esc(t)}"></button>`;
+    }).join('');
   }
   $('nav-cadenas').addEventListener('click', (ev) => {
     const b = ev.target.closest('button'); if (!b) return;
@@ -869,7 +882,7 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     st.setProperty('--marca-linea', lineaMarca(d.c) || '');
     $('d-logo').classList.toggle('oculto', !LOGOS[d.c]); $('d-logo').classList.toggle('directo', LOGO_DIRECTO.includes(d.c));
     if (LOGOS[d.c]) { $('d-logo').src = LOGOS[d.c]; $('d-logo').alt = d.c; }
-    $('d-nombre').textContent = d.c;
+    $('d-nombre').textContent = d.c; $('d-nombre').classList.toggle('solo-lector', !!LOGOS[d.c]);  // con logo basta
     $('d-subir').classList.toggle('oculto', !C.cadenas.includes(d.c));
     $('d-actualizada').textContent = textoActualizada(d.c) + (atrasada(d.c) ? ' · atrasada' : '');
     $('foco').classList.toggle('oculto', !E.foco);
