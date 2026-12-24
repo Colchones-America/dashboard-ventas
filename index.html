@@ -487,8 +487,15 @@ table.comp tfoot td { font-weight: 700; border-top: 2px solid var(--axis); borde
     // se cierra y se pide entrar de nuevo.
     const diaMx = (f) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Mexico_City' }).format(new Date(f));
     // Solo al abrir con una sesión guardada (no justo al poner la contraseña: ahí la fecha puede venir sin actualizar).
+    // Los administradores no (Gabriel, 24-dic-2026): a ellos se les recuerda la sesión.
     if (evento !== 'SIGNED_IN' && sesion.user && sesion.user.last_sign_in_at && diaMx(sesion.user.last_sign_in_at) !== hoy()) {
-      sb.auth.signOut(); return;
+      const yo = sesion.user.id;
+      setTimeout(async () => {  // fuera del aviso de sesión, para poder consultar la base
+        const { data: p } = await sb.from('perfiles').select('admin').eq('user_id', yo).maybeSingle();
+        if (p && p.admin) { if (evento === 'INITIAL_SESSION') iniciar(); }
+        else sb.auth.signOut();
+      }, 0);
+      return;
     }
     if (evento === 'SIGNED_IN' || evento === 'INITIAL_SESSION') iniciar();
   });
